@@ -115,3 +115,66 @@ Geni restricts full **Forest GEDCOM** exports on profiles outside your immediate
 â””â”€â”€ inputs/                      # Raw export-Forest.*.ged & *.pdf inputs
 ```
 
+
+---
+
+## GEDCOM-to-Generational-SVG Converter (`step3_build_svg.py`)
+
+### Overview
+
+This module converts a merged GEDCOM 5.5.1 file (`merged_geni_master.ged`) into a single, full-network, zoomable Scalable Vector Graphic (`.svg`) showing every individual, marriage, and blood/in-law branch simultaneously.
+
+Unlike standard genealogy viewers (such as Topola) that prune in-law lineages until you click on a spouse, this tool renders all generations at once in strict chronological order from top (oldest ancestors) to bottom (youngest descendants).
+
+### How the Layout Works
+
+- **Strict Generational Bands:** Using breadth-first graph traversal anchored on a focal couple (Generation 0), every individual is assigned an exact integer generation (`Gen -N` upward for ancestors, `Gen +N` downward for descendants). Spouses and siblings are locked to the same horizontal tier.
+- **Dedicated Marriage Sub-Tiers:** Each marriage union (`FAM`) is placed on a thin sub-row slightly below its parent generation (`Gen N + 0.5`) as a small oval showing the marriage year (`m.YYYY`) or heart icon. Both spouses connect downward into the oval in a clean "V" bracket, preventing horizontal lines from cutting across unrelated name boxes.
+- **Color Coding:**
+  - **Light Blue:** Male (`SEX M`)
+  - **Light Pink:** Female (`SEX F`)
+  - **Light Gray:** Unknown sex (`SEX U`)
+  - **Gold Highlight:** Anchor couple (configured for Robert Todd Chesler and Merilyn Ch'ng at Gen 0)
+
+### Prerequisites
+
+1. **Python 3.7+** (uses only Python's standard library—no `pip install` packages required for Step 3).
+2. **Graphviz** (provides the `dot` hierarchical layout engine):
+   - **Windows (via winget):**
+     ```powershell
+     winget install Graphviz.Graphviz
+     ```
+   - **macOS (via Homebrew):**
+     ```bash
+     brew install graphviz
+     ```
+   - **Linux (Debian/Ubuntu):**
+     ```bash
+     sudo apt install graphviz
+     ```
+
+### Usage Instructions
+
+1. **Place the files together:** Ensure `step3_build_svg.py` is in the same directory as `merged_geni_master.ged` (or update `INPUT_DIR` at the top of the script).
+2. **Generate the Graphviz `.dot` source file:**
+   ```powershell
+   python step3_build_svg.py
+   ```
+   This outputs `family_network.dot` and prints the exact headcount per generation tier to the console.
+3. **Render the `.svg` diagram with Graphviz:**
+   ```powershell
+   dot -Tsvg family_network.dot -o family_tree_generational.svg
+   ```
+   *(If `dot` is not recognized in a fresh Windows PowerShell session, add Graphviz's bin directory first: `$env:Path += ";C:\Program Files\Graphviz\bin"`.)*
+
+### Viewing & Navigating the SVG
+
+- Open `family_tree_generational.svg` directly in Chrome, Edge, Firefox, or Safari.
+- **Jump to anyone:** Press `Ctrl + F` (or `Cmd + F` on Mac) and type any name or birth year to highlight and center on that person immediately.
+- **Zoom & pan:** Hold `Ctrl + Mouse Wheel` (or pinch on a trackpad) to zoom smoothly between a bird's-eye overview of the entire forest and individual boxes.
+
+### Customization Options (Top of `step3_build_svg.py`)
+
+- **Change the Gen 0 anchor person:** Edit `ANCHOR_XREF = "@I...@"` to any individual's GEDCOM ID.
+- **Change highlighted boxes:** Add or replace GEDCOM IDs (without `@` symbols) in `HIGHLIGHT_IDS = {"I...", "I..."}`.
+- **Adjust spacing:** Tweak `nodesep` (horizontal gap between boxes) and `ranksep` (vertical gap between rows) in the `graph [...]` line inside `main()`.

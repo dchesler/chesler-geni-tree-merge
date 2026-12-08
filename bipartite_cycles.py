@@ -85,3 +85,24 @@ def shortest_path(adj, start, goals, allowed=None, blocked=None):
                 seen.add(nxt)
                 q.append((nxt, path + [(nxt, role)]))
     return None
+
+def find_simple_paths(adj, start, goal, allowed=None, blocked=None, max_edges=36, max_results=500):
+    """Finds shortest-first simple paths between start and goal up to max_edges."""
+    blocked = set(blocked or ())
+    if start not in adj or goal not in adj or start in blocked or goal in blocked:
+        return []
+    results = []
+    q = deque([(start, [(start, None)], {start} | blocked)])
+    while q:
+        curr, path, seen = q.popleft()
+        if len(path) - 1 > max_edges:
+            continue
+        if curr == goal and len(path) > 1:
+            results.append(path)
+            if len(results) >= max_results:
+                break
+            continue
+        for nxt, role in adj[curr]:
+            if nxt not in seen and (allowed is None or nxt in allowed):
+                q.append((nxt, path + [(nxt, role)], seen | {nxt}))
+    return results

@@ -1,14 +1,13 @@
-import re
+﻿import re
 from pypdf import PdfReader
 
 def extract_page_lines_with_ids(pdf_path):
-    """Extracts text lines paired with any Geni profile IDs at the same Y-coordinate."""
+    """Extracts text lines paired with Geni profile IDs and left X-coordinate."""
     reader = PdfReader(pdf_path)
-    all_items = []  # list of (text, matched_geni_id_or_None)
+    all_items = []
     total_links = 0
 
     for page in reader.pages:
-        # 1. Collect clickable Geni link annotations with their vertical midpoint Y
         page_links = []
         annots = page.get("/Annots")
         if annots:
@@ -24,7 +23,6 @@ def extract_page_lines_with_ids(pdf_path):
                         page_links.append([y_mid, x_left, m.group(1), False])
                         total_links += 1
 
-        # 2. Extract text fragments with their exact (x, y) PDF coordinates
         frags = []
         def visitor(text, cm, tm, font_dict, font_size):
             if text and text.strip():
@@ -32,7 +30,6 @@ def extract_page_lines_with_ids(pdf_path):
 
         page.extract_text(visitor_text=visitor)
 
-        # Group fragments into horizontal lines (within 3.5pt vertical tolerance)
         frags.sort(key=lambda f: (-round(f[0], 1), f[1]))
         lines = []
         for y, x, txt in frags:
@@ -43,12 +40,21 @@ def extract_page_lines_with_ids(pdf_path):
 
         for y, parts in lines:
             parts.sort(key=lambda p: p[0])
-            line_str = " ".join(p[1].strip() for p in parts if p[1].strip())
-            line_str = re.sub(r"\s+", " ", line_str).strip()
+            clean_parts = [(p[0], p[1].strip()) for p in parts if p[1].strip()]
+            if not clean_parts:
+                continue
+            content_x = next(
+                (x for x, t in clean_parts if re.search(r"[A-Za-z0-9+]", t)),
+                clean_parts[0][0]
+            )
+            line_str = re.sub(r"\s+", " ", " ".join(t for _, t in clean_parts)).strip()
             if not line_str or line_str.startswith(("Descendants of ", "Exported from Geni.com")):
                 continue
+            clean_chk = re.sub(r"^[\u2502\u251c\u2514\u2500\s]+", "", line_str).strip()
+            if not (re.match(r"^\d+\.\s+", clean_chk) or clean_chk.startswith("+")):
+                all_items.append((line_str, None, content_x))
+                continue
 
-            # Match closest unused Geni link within 5pt vertically
             best_link = None
             best_dist = 6.0
             for lk in page_links:
@@ -62,7 +68,7 @@ def extract_page_lines_with_ids(pdf_path):
                 best_link[3] = True
                 gid = best_link[2]
 
-            all_items.append((line_str, gid))
+            all_items.append((line_str, gid, content_x))
 
     return all_items, total_links
 
@@ -80,7 +86,8 @@ def split_date_place(clause):
 
 def parse_person_clause(raw_text):
     birt_d, birt_p, deat_d, deat_p, marr_d, marr_p = "", "", "", "", "", ""
-    parts = [p.strip() for p in raw_text.split(";")]
+    cleaned_raw = re.sub(r"\b(?:Updated|Added|Last Updated)\s*:.*$", "", raw_text, flags=re.I).strip()
+    parts = [p.strip() for p in cleaned_raw.split(";")]
     name_part = parts[0]
 
     bm = re.search(r"\bb\.\s+(.+)$", name_part)
@@ -116,17 +123,17 @@ def build_event_lines(tag, date_val, place_val):
 def parse_descendant_pdf(pdf_path, prefix):
     raw_items, total_links = extract_page_lines_with_ids(pdf_path)
 
-    # Merge wrapped continuation lines onto their parent/spouse entry, keeping the primary line's Geni ID
     entries = []
-    for line, gid in raw_items:
-        if re.match(r"^\d+\.\s+", line) or line.startswith(("└ +", "+")):
-            entries.append([line, gid])
+    for line, gid, content_x in raw_items:
+        clean_line = re.sub(r"^[\u2502\u251c\u2514\u2500\s]+", "", line).strip()
+        if re.match(r"^\d+\.\s+", clean_line) or clean_line.startswith("+"):
+            entries.append([clean_line, gid, content_x])
         elif entries:
-            entries[-1][0] += " " + line
+            entries[-1][0] += " " + clean_line
             if entries[-1][1] is None and gid is not None:
                 entries[-1][1] = gid
 
-    indis, fams, gen_stack = {}, [], {}
+    indis, fams, gen_stack, gen_x = {}, [], {}, {}
     used_gids = set()
     matched_count, counter = 0, 1
 
@@ -140,10 +147,14 @@ def parse_descendant_pdf(pdf_path, prefix):
         counter += 1
         return f"@I_PDF_{prefix}_{counter}@"
 
-    for entry, gid in entries:
+    for entry, gid, content_x in entries:
         m_person = re.match(r"^(\d+)\.\s+(.+)$", entry)
         if m_person:
             gen = int(m_person.group(1))
+            for g in [k for k in gen_stack if k >= gen]:
+                del gen_stack[g]
+                gen_x.pop(g, None)
+
             ged_name, birt, deat, _ = parse_person_clause(m_person.group(2))
             pxref = resolve_xref(ged_name, gid)
             indis[pxref] = [f"1 NAME {ged_name}"] + build_event_lines("BIRT", *birt) + build_event_lines("DEAT", *deat)
@@ -157,17 +168,20 @@ def parse_descendant_pdf(pdf_path, prefix):
             fam_xref = f"@F_PDF_{prefix}_{len(fams) + 1}@"
             fams.append((fam_xref, pxref, None, [], ("", "")))
             gen_stack[gen] = (pxref, fam_xref)
+            gen_x[gen] = content_x
 
-        elif entry.startswith(("└ +", "+")):
-            sp_raw = re.sub(r"^└?\s*\+\s*", "", entry)
+        elif entry.startswith("+"):
+            sp_raw = re.sub(r"^\+\s*", "", entry)
             ged_name, birt, deat, marr = parse_person_clause(sp_raw)
             if ged_name.lower().startswith(("unknown", "-unknown", "?")):
                 continue
             sxref = resolve_xref(ged_name, gid)
-            indis[sxref] = [f"1 NAME {ged_name}", "1 SEX F"] + build_event_lines("BIRT", *birt) + build_event_lines("DEAT", *deat)
+            indis[sxref] = [f"1 NAME {ged_name}"] + build_event_lines("BIRT", *birt) + build_event_lines("DEAT", *deat)
 
             if gen_stack:
-                curr_gen = max(gen_stack.keys())
+                # A '+' spouse line is indented to the right of its own spouse's generation column
+                le_gens = [g for g, gx in gen_x.items() if gx <= content_x - 2.0]
+                curr_gen = max(le_gens) if le_gens else min(gen_x.keys(), key=lambda g: abs(gen_x[g] - content_x))
                 primary_xref, primary_fam = gen_stack[curr_gen]
                 for idx, f in enumerate(fams):
                     if f[0] == primary_fam:
@@ -180,3 +194,5 @@ def parse_descendant_pdf(pdf_path, prefix):
                         break
 
     return indis, fams, matched_count, total_links
+
+

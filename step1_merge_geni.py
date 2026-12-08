@@ -1,4 +1,4 @@
-import os
+﻿import os
 from collections import defaultdict
 from gedcom_io import parse_gedcom, group_level1_blocks, extract_surname, write_gedcom
 from dedup_families import deduplicate_parallel_families
@@ -8,7 +8,7 @@ OUTPUT_GED = os.path.join(INPUT_DIR, "merged_geni_master.ged")
 
 def main():
     ged_files = sorted(
-        f for f in os.listdir(INPUT_DIR)
+        f for f in os.listdir(os.path.join(INPUT_DIR, "inputs"))
         if f.lower().endswith(".ged") and f != os.path.basename(OUTPUT_GED)
     )
     if not ged_files:
@@ -79,3 +79,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

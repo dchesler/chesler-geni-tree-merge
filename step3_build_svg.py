@@ -9,6 +9,40 @@ INPUT_DIR = r"D:\Program Files XP\Genealogy\GeniRobertDownloads.2026\ToMergeAI"
 MERGED_GED = os.path.join(INPUT_DIR, "merged_geni_master.ged")
 OUTPUT_DOT = os.path.join(INPUT_DIR, "family_network.dot")
 
+def prune_dead_end_pdfs(indis, fams):
+    """Iteratively strips leaf @I_PDF_ nodes that don't bridge or descend into core Geni GEDCOM relatives."""
+    core = {ix for ix in indis if not ix.startswith("@I_PDF_")}
+    adj = defaultdict(set)
+    for _, husb, wife, chils, _ in fams:
+        members = [x for x in (husb, wife, *chils) if x in indis]
+        for u in members:
+            for v in members:
+                if u != v:
+                    adj[u].add(v)
+
+    keep = set(indis.keys())
+    changed = True
+    while changed:
+        changed = False
+        for n in list(keep):
+            if n not in core:
+                nbrs = [x for x in adj[n] if x in keep]
+                if len(nbrs) <= 1:
+                    keep.remove(n)
+                    changed = True
+
+    pruned_indis = {k: v for k, v in indis.items() if k in keep}
+    pruned_fams = []
+    for fx, h, w, chils, marr in fams:
+        vh = h if h in pruned_indis else None
+        vw = w if w in pruned_indis else None
+        vc = [c for c in chils if c in pruned_indis]
+        if vh or vw or vc:
+            pruned_fams.append((fx, vh, vw, vc, marr))
+
+    print(f"[Step 3] Pruned {len(indis) - len(pruned_indis)} dead-end PDF nodes -> {len(pruned_indis)} core people.", flush=True)
+    return pruned_indis, pruned_fams
+
 def main():
     if not os.path.exists(MERGED_GED):
         print(f"ERROR: {MERGED_GED} not found.", flush=True)
@@ -18,10 +52,6 @@ def main():
     records = parse_gedcom(MERGED_GED)
 
     indis, fams = {}, []
-    child_to_parent_fam = {}
-    spouse_fam_count = defaultdict(int)
-    spouses_of = defaultdict(list)
-
     for rec in records:
         xref = rec["xref"]
         if not xref:
@@ -36,9 +66,7 @@ def main():
                 elif l.startswith("1 WIFE @"):
                     wife = f"@{l.split('@')[1]}@"
                 elif l.startswith("1 CHIL @"):
-                    c_xref = f"@{l.split('@')[1]}@"
-                    chils.append(c_xref)
-                    child_to_parent_fam[c_xref] = xref.strip("@")
+                    chils.append(f"@{l.split('@')[1]}@")
                 elif l.startswith("1 MARR"):
                     mode = "MARR"
                 elif l.startswith("1 "):
@@ -47,13 +75,23 @@ def main():
                     ym = re.search(r"\b(\d{4})\b", l[7:])
                     marr = ym.group(1) if ym else ""
             fams.append((xref, husb, wife, chils, marr))
-            if husb:
-                spouse_fam_count[husb] += 1
-            if wife:
-                spouse_fam_count[wife] += 1
-            if husb and wife:
-                spouses_of[husb].append(wife)
-                spouses_of[wife].append(husb)
+
+    indis, fams = prune_dead_end_pdfs(indis, fams)
+
+    child_to_parent_fam = {}
+    spouse_fam_count = defaultdict(int)
+    spouses_of = defaultdict(list)
+
+    for xref, husb, wife, chils, marr in fams:
+        for c_xref in chils:
+            child_to_parent_fam[c_xref] = xref.strip("@")
+        if husb:
+            spouse_fam_count[husb] += 1
+        if wife:
+            spouse_fam_count[wife] += 1
+        if husb and wife:
+            spouses_of[husb].append(wife)
+            spouses_of[wife].append(husb)
 
     print("[Step 3] Computing generational tiers anchored on Robert & Merilyn...", flush=True)
     gen_map = compute_generations(indis, fams, ANCHOR_XREF)

@@ -7,6 +7,7 @@ def extract_metadata(records):
         if not xref:
             continue
         yr = None
+        mode = None
         if rec["tag"] == "FAM":
             husb, wife = None, None
             for l in rec["lines"]:
@@ -14,7 +15,11 @@ def extract_metadata(records):
                     husb = f"@{l.split('@')[1]}@"
                 elif l.startswith("1 WIFE @"):
                     wife = f"@{l.split('@')[1]}@"
-                elif l.startswith("2 DATE ") and yr is None:
+                elif l.startswith("1 MARR"):
+                    mode = "MARR"
+                elif l.startswith("1 "):
+                    mode = None
+                elif l.startswith("2 DATE ") and mode == "MARR" and yr is None:
                     m = re.search(r"\b(\d{4})\b", l[7:])
                     if m:
                         yr = int(m.group(1))
@@ -23,7 +28,11 @@ def extract_metadata(records):
             for l in rec["lines"]:
                 if l.startswith("1 SEX "):
                     sex[xref] = l[6:].strip()
-                elif l.startswith("2 DATE ") and yr is None:
+                elif l.startswith("1 BIRT"):
+                    mode = "BIRT"
+                elif l.startswith("1 "):
+                    mode = None
+                elif l.startswith("2 DATE ") and mode == "BIRT" and yr is None:
                     m = re.search(r"\b(\d{4})\b", l[7:])
                     if m:
                         yr = int(m.group(1))
@@ -131,20 +140,37 @@ def write_loops_dot(dot_path, loop_summaries, names, sex, years, anchor_xref):
         out.write('  node [shape=box, style="rounded,filled", fontname="Segoe UI", fontsize=10, margin="0.12,0.06"];\n')
         out.write('  edge [fontname="Segoe UI", fontsize=8];\n\n')
 
-        for _, idx, members, stem, closed_loop, verbiage in loop_summaries:
-            loop_set = set(members)
-            stem_indis = [n for n, _ in stem if n.startswith("@I")]
-            sub_nodes = set(stem_indis) | loop_set
+        prev_cluster_anchor = None
 
-            out.write(f"  subgraph cluster_loop_{idx} {{\n")
-            out.write(f'    label="Loop #{idx}: {verbiage.replace(chr(34), chr(39))}";\n')
+        for seq_idx, (_, _, members, stem, closed_loop, verbiage) in enumerate(loop_summaries, start=1):
+            loop_set = set(members)
+            # Build ordered left-to-right path starting at David (anchor_xref)
+            ordered_xrefs = []
+            for n, _ in stem:
+                if n.startswith("@I") and n not in ordered_xrefs:
+                    ordered_xrefs.append(n)
+            # Rotate closed_loop to start where stem enters the loop (or at anchor_xref if David is in the loop)
+            loop_indis = [n for n, _ in closed_loop[:-1] if n.startswith("@I")]
+            entry = ordered_xrefs[-1] if ordered_xrefs and ordered_xrefs[-1] in loop_indis else (anchor_xref if anchor_xref in loop_indis else loop_indis[0])
+            if entry in loop_indis:
+                cut = loop_indis.index(entry)
+                loop_indis = loop_indis[cut:] + loop_indis[:cut]
+            for n in loop_indis:
+                if n not in ordered_xrefs:
+                    ordered_xrefs.append(n)
+
+            out.write(f"  subgraph cluster_loop_{seq_idx} {{\n")
+            out.write(f'    label="Loop #{seq_idx}: {verbiage.replace(chr(34), chr(39))}";\n')
+            out.write('    labeljust="l";\n')
             out.write('    style="rounded,filled"; fillcolor="#fafafa"; color="#cccccc"; fontsize=11;\n')
 
-            for nx in sorted(sub_nodes):
-                nid = f"L{idx}_{nx.strip('@')}"
+            row_ids = []
+            for nx in ordered_xrefs:
+                nid = f"L{seq_idx}_{nx.strip('@')}"
+                row_ids.append(nid)
                 yr = f" ({years[nx]})" if nx in years else ""
                 lbl = f"{names[nx]}{yr}".replace('"', '\\"')
-                if nx == anchor_xref:
+                if nx == anchor_xref or nx in ("@I5630138687570101680@", "@I5630264564250081239@"):
                     fill, bord = "#fff2b2", "#d48806"
                 elif nx in loop_set:
                     fill, bord = ("#ffe4ec", "#d96b8a") if sex.get(nx) == "F" else ("#dceeff", "#5b9bd5")
@@ -152,15 +178,26 @@ def write_loops_dot(dot_path, loop_summaries, names, sex, years, anchor_xref):
                     fill, bord = "#f0f0f0", "#999999"
                 out.write(f'    {nid} [label="{lbl}", fillcolor="{fill}", color="{bord}"];\n')
 
+            if len(row_ids) > 1:
+                out.write(f"    {{ rank=same; {' '.join(row_ids)} }}\n")
+                # Enforce strict left-to-right order starting with David
+                out.write(f"    {' -> '.join(row_ids)} [style=invis, weight=100];\n")
+
             for i in range(0, len(stem) - 1, 2):
-                u, v = f"L{idx}_{stem[i][0].strip('@')}", f"L{idx}_{stem[i+2][0].strip('@')}"
+                u, v = f"L{seq_idx}_{stem[i][0].strip('@')}", f"L{seq_idx}_{stem[i+2][0].strip('@')}"
                 lbl = clean_edge_label(stem[i+1][1], stem[i+2][1])
-                out.write(f'    {u} -> {v} [style=dashed, color="#888888", label="{lbl}"];\n')
+                out.write(f'    {u} -> {v} [style=dashed, color="#888888", label="{lbl}", constraint=false];\n')
 
             for i in range(0, len(closed_loop) - 1, 2):
-                u, v = f"L{idx}_{closed_loop[i][0].strip('@')}", f"L{idx}_{closed_loop[i+2][0].strip('@')}"
+                u, v = f"L{seq_idx}_{closed_loop[i][0].strip('@')}", f"L{seq_idx}_{closed_loop[i+2][0].strip('@')}"
                 lbl = clean_edge_label(closed_loop[i+1][1], closed_loop[i+2][1])
-                out.write(f'    {u} -> {v} [color="#1d5fa7", penwidth=1.8, label="{lbl}"];\n')
+                out.write(f'    {u} -> {v} [color="#1d5fa7", penwidth=2.2, xlabel="{lbl}", constraint=false];\n')
 
+            first_node = row_ids[0]
             out.write("  }\n\n")
+
+            if prev_cluster_anchor:
+                out.write(f"  {prev_cluster_anchor} -> {first_node} [style=invis, weight=100];\n")
+            prev_cluster_anchor = first_node
+
         out.write("}\n")

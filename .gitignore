@@ -1,4 +1,8 @@
 ﻿__pycache__/
 *.pyc
-.DS_Store
-Thumbs.db
+*.dot
+*.svg
+*.zip
+all_scripts.txt
+Ann family/
+

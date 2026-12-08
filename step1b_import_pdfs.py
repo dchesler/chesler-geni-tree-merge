@@ -1,4 +1,4 @@
-import os
+﻿import os
 import re
 from gedcom_io import parse_gedcom, group_level1_blocks, write_gedcom
 from pdf_parser import parse_descendant_pdf, build_event_lines
@@ -7,7 +7,7 @@ INPUT_DIR = r"D:\Program Files XP\Genealogy\GeniRobertDownloads.2026\ToMergeAI"
 MASTER_GED = os.path.join(INPUT_DIR, "merged_geni_master.ged")
 
 def main():
-    pdf_files = sorted(f for f in os.listdir(INPUT_DIR) if f.lower().endswith(".pdf"))
+    pdf_files = sorted(f for f in os.listdir(os.path.join(INPUT_DIR, "inputs")) if f.lower().endswith(".pdf"))
     if not pdf_files:
         print(f"No .pdf files found in {INPUT_DIR}.", flush=True)
         return
@@ -26,7 +26,7 @@ def main():
         seen_blocks[xref] = set(blocks)
 
     for idx, pdf_name in enumerate(pdf_files, 1):
-        indis, fams, matched_uris, total_uris = parse_descendant_pdf(os.path.join(INPUT_DIR, pdf_name), f"P{idx}")
+        indis, fams, matched_uris, total_uris = parse_descendant_pdf(os.path.join(INPUT_DIR, "inputs", pdf_name), f"P{idx}")
         print(f"  ({idx}/{len(pdf_files)}) {pdf_name}: {len(indis)} people, {len(fams)} families ({matched_uris}/{total_uris} Geni IDs)", flush=True)
 
         for ix, lines in indis.items():
@@ -90,3 +90,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

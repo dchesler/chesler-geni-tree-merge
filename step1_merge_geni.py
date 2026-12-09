@@ -17,7 +17,7 @@ def main():
 
     head_record, merged_records, seen_blocks = None, {}, defaultdict(set)
     for idx, fname in enumerate(ged_files, 1):
-        recs = parse_gedcom(os.path.join(INPUT_DIR, fname))
+        recs = parse_gedcom(os.path.join(INPUT_DIR, "inputs", fname))
         print(f"  ({idx}/{len(ged_files)}) {fname}: {len(recs)} records", flush=True)
         for rec in recs:
             if rec["tag"] == "HEAD":
@@ -79,4 +79,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 

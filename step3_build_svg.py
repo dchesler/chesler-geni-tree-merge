@@ -3,7 +3,9 @@ import re
 from collections import defaultdict
 from gedcom_io import parse_gedcom
 from tree_layout import extract_indi, compute_generations, order_rank_nodes
-from dot_writer import ANCHOR_XREF, write_dot_file
+import argparse
+from dot_writer import write_dot_file
+from anchor_utils import resolve_main_context, DEFAULT_MAIN_PERSON
 
 INPUT_DIR = r"D:\Program Files XP\Genealogy\GeniRobertDownloads.2026\ToMergeAI"
 MERGED_GED = os.path.join(INPUT_DIR, "merged_geni_master.ged")
@@ -93,7 +95,7 @@ def main():
             spouses_of[husb].append(wife)
             spouses_of[wife].append(husb)
 
-    print("[Step 3] Computing generational tiers anchored on Robert & Merilyn...", flush=True)
+    ap = argparse.ArgumentParser(); ap.add_argument("--main-person", default=DEFAULT_MAIN_PERSON); args, _ = ap.parse_known_args(); ctx = resolve_main_context(records, args.main_person); ANCHOR_XREF = ctx["gen0_anchor_xref"]; print(f"[Step 3] Computing generational tiers anchored on {ctx['gen0_anchor_name']} & {ctx['gen0_spouse_name'] or 'spouse'}...", flush=True)
     gen_map = compute_generations(indis, fams, ANCHOR_XREF)
 
     person_ranks = defaultdict(list)
@@ -113,3 +115,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+

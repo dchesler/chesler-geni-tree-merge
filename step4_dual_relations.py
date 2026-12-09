@@ -1,4 +1,6 @@
-﻿import os
+﻿import argparse
+from anchor_utils import resolve_main_context, DEFAULT_MAIN_PERSON
+import os
 import re
 from gedcom_io import parse_gedcom
 from bipartite_cycles import build_bipartite_graph, find_biconnected_loops, shortest_path, find_simple_paths
@@ -235,7 +237,7 @@ def main():
     print(f"[Step 4] Building bipartite graph from {len(records)} records...", flush=True)
     names, adj = build_bipartite_graph(records)
 
-    anchor_xref = next((x for x in ANCHOR_IDS if x in names), None)
+    ap = argparse.ArgumentParser(); ap.add_argument("--main-person", default=DEFAULT_MAIN_PERSON); args, _ = ap.parse_known_args(); ctx = resolve_main_context(records, args.main_person); anchor_xref = ctx["main_xref"]; main_first = ctx["main_name"].split()[0] if ctx["main_name"] else "Main"
 
     print("[Step 4] Scanning graph for closed relationship loops...", flush=True)
     raw_comps = find_biconnected_loops(adj)
@@ -270,22 +272,16 @@ def main():
                 if len(cycle_indis) * 2 != len(closed_loop) - 1:
                     continue
 
-                norm_cycle_names = [normalize_person_name(names.get(ix, "")) for ix in cycle_indis]
-                if len(set(norm_cycle_names)) != len(norm_cycle_names):
-                    continue
-
                 fs = frozenset(cycle_indis)
                 if len(cycle_indis) < 3 or fs in seen_member_sets:
                     continue
 
                 if len(cycle_indis) <= 5:
-                    fnames = [nm.split()[0] for nm in norm_cycle_names if nm]
+                    norm_cycle_names = [normalize_person_name(names.get(ix, "")) for ix in cycle_indis]; fnames = [nm.split()[0] for nm in norm_cycle_names if nm]
                     if len(fnames) != len(set(fnames)):
                         continue
 
                 verbiage = summarize_loop_verbiage(closed_loop, adj, names, years, sex, fam_parents)
-                if verbiage.count("'s husband [") >= 2 or verbiage.count("'s wife [") >= 2:
-                    continue
 
                 gen_span = compute_cycle_gen_span(closed_loop, fam_parents)
                 seen_member_sets.add(fs)
@@ -320,9 +316,6 @@ def main():
                 cycle_indis = sorted({n for n, _ in closed_loop if n.startswith("@I")})
                 if len(cycle_indis) * 2 != len(closed_loop) - 1:
                     continue
-                norm_cycle_names = [normalize_person_name(names.get(ix, "")) for ix in cycle_indis]
-                if len(set(norm_cycle_names)) != len(norm_cycle_names):
-                    continue
                 fs = frozenset(cycle_indis)
                 if len(cycle_indis) < 3 or fs in seen_member_sets:
                     continue
@@ -352,7 +345,7 @@ def main():
             rep.write(f"  Parents 1: {p1[0]} & {p1[1]} | Parents 2: {p2[0]} & {p2[1]}\n")
             rep.write(f"  Shared Ancestors: {', '.join(sh_names)}\n")
             if stem:
-                rep.write(f"  Connection from David: {format_person_chain(stem, names)}\n")
+                rep.write(f"  Connection from {main_first}: {format_person_chain(stem, names)}\n")
             rep.write("\n")
 
         rep.write("=== DIRECT BLOODLINE COUSIN MARRIAGES (TWICE-APPEARING ANCESTORS) ===\n\n")
@@ -360,7 +353,7 @@ def main():
             hn, wn = names.get(h, h), names.get(w, w)
             rep.write(f"Bloodline Marriage #{idx} ({rel_lbl}): {hn} married {wn} — Common Ancestor(s): {apex_nm}\n")
             if stem:
-                rep.write(f"  Connection from David: {format_person_chain(stem, names)}\n")
+                rep.write(f"  Connection from {main_first}: {format_person_chain(stem, names)}\n")
             rep.write(f"  Line 1 ({hn}): {' -> '.join(names.get(x, x) for x in path_h)}\n")
             rep.write(f"  Line 2 ({wn}): {' -> '.join(names.get(x, x) for x in path_w)}\n\n")
         rep.write("=== CLOSE DUAL RELATIONSHIPS & MARRIAGE LOOPS (<= 2 GENERATIONS APART) ===\n\n")
@@ -368,7 +361,7 @@ def main():
             print(f"  * Close Loop #{seq_idx} ({cnt} people, {gspan} gen span): {verbiage}", flush=True)
             rep.write(f"Loop #{seq_idx} ({cnt} people, {gspan} gen span): {verbiage}\n")
             if stem:
-                rep.write(f"  Connection from David: {format_person_chain(stem, names)}\n")
+                rep.write(f"  Connection from {main_first}: {format_person_chain(stem, names)}\n")
             rep.write(f"  Exact cycle path:      {format_person_chain(closed_loop, names)}\n\n")
             combined_dot_loops.append((cnt, gspan, members, stem, closed_loop, f"[CLOSE #{seq_idx}] {verbiage}"))
 
@@ -376,7 +369,7 @@ def main():
         for seq_idx, (gspan, cnt, members, stem, closed_loop, verbiage) in enumerate(pedigree_loops, 1):
             rep.write(f"Pedigree Loop #{seq_idx} ({cnt} people, {gspan} gen span): {verbiage}\n")
             if stem:
-                rep.write(f"  Connection from David: {format_person_chain(stem, names)}\n")
+                rep.write(f"  Connection from {main_first}: {format_person_chain(stem, names)}\n")
             rep.write(f"  Exact cycle path:      {format_person_chain(closed_loop, names)}\n\n")
             combined_dot_loops.append((cnt, gspan, members, stem, closed_loop, f"[PEDIGREE #{seq_idx}] {verbiage}"))
 
@@ -387,7 +380,7 @@ def main():
             for reason in anomalies:
                 rep.write(f"  [!] Anomaly:           {reason}\n")
             if stem:
-                rep.write(f"  Connection from David: {format_person_chain(stem, names)}\n")
+                rep.write(f"  Connection from {main_first}: {format_person_chain(stem, names)}\n")
             rep.write(f"  Exact cycle path:      {format_person_chain(closed_loop, names)}\n\n")
             combined_dot_loops.append((cnt, gspan, members, stem, closed_loop, f"[FLAGGED #{seq_idx}: {'; '.join(anomalies)}] {verbiage}"))
 
@@ -397,6 +390,11 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+
+
+
 
 
 

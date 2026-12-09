@@ -1,0 +1,48 @@
+=== COPY-PASTE GENI URLS FOR ALL 8 FIRST-COUSIN MARRIAGES ===
+
+1. <private> Soskin + Leah (Lilly) Merrian
+  - <private> Soskin [@I6000000001052413350@]:
+    https://geni.com/people/-/6000000001052413350
+  - Leah (Lilly) Merrian [@I6000000001052413302@]:
+    https://geni.com/people/-/6000000001052413302
+
+2. Dinah Shifrin + Zalmon Shefrin
+  - Dinah Shifrin [@I_PDF_P4_584@] -> nearest Geni anchor (2 hop(s)): Avrom Myrom Shifrin / Abraham Myrom Shifrin [@I6000000000085140972@]:
+    https://geni.com/people/-/6000000000085140972
+  - Zalmon Shefrin [@I_PDF_P4_585@] -> nearest Geni anchor (2 hop(s)): Sarah Azoff / Sarah Zeitlen [@I34797240301@]:
+    https://geni.com/people/-/34797240301
+
+3. Laya Shiffrin + Nathan Shifrin, Jr.
+  - Laya Shiffrin [@I_PDF_P4_135@] -> nearest Geni anchor (1 hop(s)): Rose Rolnick / Rose Shiffrin [@I6000000056829643095@]:
+    https://geni.com/people/-/6000000056829643095
+  - Nathan Shifrin, Jr. [@I_PDF_P4_136@] -> nearest Geni anchor (2 hop(s)): Rose Rolnick / Rose Shiffrin [@I6000000056829643095@]:
+    https://geni.com/people/-/6000000056829643095
+
+4. Nathan Shifrin, Sr + Minnie Shifrin
+  - Nathan Shifrin, Sr [@I_PDF_P4_191@] -> nearest Geni anchor (2 hop(s)): Avrom Myrom Shifrin / Abraham Myrom Shifrin [@I6000000000085140972@]:
+    https://geni.com/people/-/6000000000085140972
+  - Minnie Shifrin [@I_PDF_P4_192@] -> nearest Geni anchor (2 hop(s)): Helen Fuchs / Helen Siskind [@I6000000006705198495@]:
+    https://geni.com/people/-/6000000006705198495
+
+5. Nisson Shifrin + Gesha Laya Shifrin
+  - Nisson Shifrin [@I_PDF_P4_555@] -> nearest Geni anchor (2 hop(s)): Avrom Myrom Shifrin / Abraham Myrom Shifrin [@I6000000000085140972@]:
+    https://geni.com/people/-/6000000000085140972
+  - Gesha Laya Shifrin [@I_PDF_P4_556@] -> nearest Geni anchor (3 hop(s)): Avrom Myrom Shifrin / Abraham Myrom Shifrin [@I6000000000085140972@]:
+    https://geni.com/people/-/6000000000085140972
+
+6. Sarah (Shifrin) Czesler + Morris Shifrin
+  - Sarah Czesler / Sarah Shifrin [@I5544980500060079501@]:
+    https://geni.com/people/-/5544980500060079501
+  - Morris Shifrin [@I_PDF_P4_314@] -> nearest Geni anchor (1 hop(s)): Sarah Czesler / Sarah Shifrin [@I5544980500060079501@]:
+    https://geni.com/people/-/5544980500060079501
+
+7. William Cohan Doneger + Gertrude Shifrin
+  - William Cohan Doneger [@I_PDF_P4_700@] -> nearest Geni anchor (3 hop(s)): Avrom Myrom Shifrin / Abraham Myrom Shifrin [@I6000000000085140972@]:
+    https://geni.com/people/-/6000000000085140972
+  - Gertrude Shifrin [@I_PDF_P4_701@]: no Geni anchor within 3 hops
+
+8. Yankif Shifrin + Henya Shifrin
+  - Yankif Shifrin [@I_PDF_P4_389@] -> nearest Geni anchor (3 hop(s)): Avrom Myrom Shifrin / Abraham Myrom Shifrin [@I6000000000085140972@]:
+    https://geni.com/people/-/6000000000085140972
+  - Henya Shifrin d. 1941, Belarus [@I_PDF_P4_369@] -> nearest Geni anchor (2 hop(s)): Rose E. Schiff [@I6000000000455058653@]:
+    https://geni.com/people/-/6000000000455058653

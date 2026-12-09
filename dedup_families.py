@@ -93,6 +93,29 @@ def deduplicate_parallel_families(merged_records):
                         continue
                     merge_indi_into(merged_records, keep_sp, drop_sp)
 
+    # Pass 0b: Merge two spouses of the SAME person if they share exact first name + exact birth year (e.g. Julius Kohn & Julius Corde)
+    for _, sp_list in person_spouses.items():
+        by_fn_yr = defaultdict(list)
+        for sp in dict.fromkeys(sp_list):
+            if sp in merged_records:
+                nm = _indi_name(merged_records[sp])
+                yr = _indi_byear(merged_records[sp])
+                if nm and yr and "unknown" not in nm:
+                    by_fn_yr[(nm.split()[0], yr)].append(sp)
+        for group in by_fn_yr.values():
+            active = [x for x in group if x in merged_records]
+            if len(active) >= 2:
+                active.sort(key=lambda x: 1 if x.startswith("@I_PDF_") else 0)
+                keep_sp = active[0]
+                kf = _famc_set(keep_sp)
+                for drop_sp in active[1:]:
+                    if drop_sp not in merged_records:
+                        continue
+                    df_set = _famc_set(drop_sp)
+                    if kf and df_set and not (kf & df_set):
+                        continue
+                    merge_indi_into(merged_records, keep_sp, drop_sp)
+
     # Re-read FAMs after spouse merges
     fams = [x for x, r in merged_records.items() if r["tag"] == "FAM"]
     fam_info = {}
@@ -157,4 +180,5 @@ def deduplicate_parallel_families(merged_records):
                 if not (b[0].startswith(("1 FAMS @", "1 FAMC @")) and f"@{b[0].split('@')[1]}@" not in merged_records)
             ]
     return merged_count
+
 

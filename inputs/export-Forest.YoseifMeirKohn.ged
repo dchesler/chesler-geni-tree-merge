@@ -9787,7 +9787,8 @@
 2 DATE 06 NOV 2014
 3 TIME 12:04:18
 0 @I5677486474900050465@ INDI
-1 NAME Mary Margaret /Gorman/
+1 NAME Mary Margaret /Corcoran/
+1 _MARNM Gorman
 2 GIVN Mary Margaret
 2 _MARNM Gorman
 1 SEX F

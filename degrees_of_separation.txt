@@ -1,0 +1,76 @@
+=== DEGREES OF SEPARATION FROM: David Scott Chesler [@I5630138687570101680@] ===
+Total individuals in merged_geni_master.ged: 3559
+
+==============================================================================
+1. CIVIL / CONSANGUINITY DEGREES (Blood Only: Parent/Child = 1, Sibling = 2, No Spouses)
+Reachable people: 3099 / 3559 (Unreachable/disconnected: 460)
+
+Degree   Count      Cumulative   Sample People
+------------------------------------------------------------------------------
+0        1          1            David Scott Chesler
+1        5          6            Rhoda Corde, Lauren Rose Chesler, Sean Barry Chesler, Kevin Joseph Chesler ... (+1 more)
+2        6          12           Rose Zarin, Diane Marie Barry, Robert Todd Chesler, Benjamin Chesler ... (+2 more)
+3        18         30           Shoshana Miriam Chesler-Mitchneck, Aharon Betzalel Chesler, Robert T. Barry, Eleanor "Joan" Warner ... (+14 more)
+4        59         89           (Mor ?) Deutsch, Isadore ? Schwartz, Moishe Meishey Chesler, Shayne -Chaya Jaie Chesler ... (+55 more)
+5        85         174          Aharon Hersh Hersh Chesler, Betzalel Chesler, Sarah Rachel Rachel Chesler, Meilech Chesler ... (+81 more)
+6        131        305          Julie Watson, Abraham Chesler, Samuel (Shmuel) Leib Chesler, Julius Adoff ... (+127 more)
+7        187        492          Moshe Czesler, Shmuel Chesler, Isaac Chesler, Solie Czesler ... (+183 more)
+8        215        707          Lillian Barret Gordon, Aaron Zvi Chesler, Beile Zabludovsky, David Chesler ... (+211 more)
+9        220        927          Daniela Czesler, Avichai Chesler, Ronen Chesler, Feigue Tzeiman ... (+216 more)
+10       281        1208         Itai Schachter, Hana Krantzenblum, Ro'i Czesler, Ido Czesler ... (+277 more)
+11       400        1608         Gabriel Schachter, <private> Kawesch, Adi Czesler, Yael Czesler ... (+396 more)
+12       486        2094         <private> Kawesch, <private> Goldberg, <private> KaweschStein, <private> Kawesch ... (+482 more)
+13       516        2610         Emily (Hadassa) B Stein, Ms Lilia Teresa Grunbaum, Lalo Schifrin, Mollie  Malka Adoff ... (+512 more)
+14       255        2865         Freida Lieberman, Minnie Hirsch, Chaim James Goldberg, Mr Henry Grunbaum ... (+251 more)
+15       136        3001         Harold Krainin, Schmuel Goldberg, Abramel  Abram Azoff, Yosef Azev ... (+132 more)
+16       57         3058         Charles Francis Glueck, Chasha Azoff, Anna Miller, Celia Sherman ... (+53 more)
+17       33         3091         Dobra Azev, Beyla Azev, Bessie Miller, Charles Miller ... (+29 more)
+18       8          3099         Phillip Miller, Sam Sherman, Mollie E Azoff, Celia Azoff ... (+4 more)
+
+==============================================================================
+2. ALL RELATIVES & IN-LAWS (Parent/Child = 1, Spouse = 1, Sibling = 2 via Parents)
+Reachable people: 3559 / 3559 (Unreachable/disconnected: 0)
+
+Degree   Count      Cumulative   Sample People
+------------------------------------------------------------------------------
+0        1          1            David Scott Chesler
+1        7          8            Rhoda Corde, Diane Marie Barry, Lauren Rose Chesler, Sean Barry Chesler ... (+3 more)
+2        9          17           Rose Zarin, Robert Todd Chesler, Robert T. Barry, Eleanor "Joan" Warner ... (+5 more)
+3        28         45           מוריה צ'סלר, Shoshana Miriam Chesler-Mitchneck, Aharon Betzalel Chesler, Mark Barry ... (+24 more)
+4        81         126          (Mor ?) Deutsch, Isadore ? Schwartz, Moishe Meishey Chesler, Shayne -Chaya Jaie Chesler ... (+77 more)
+5        145        271          Aharon Hersh Hersh Chesler, Julius Adoff, Betzalel Chesler, Sarah Rachel Rachel Chesler ... (+141 more)
+6        227        498          Julie Watson, Abraham Chesler, Samuel (Shmuel) Leib Chesler, Samuel Adov ... (+223 more)
+7        265        763          Moshe Czesler, Beile Zabludovsky, Shmuel Chesler, Isaac Chesler ... (+261 more)
+8        305        1068         Lillian Barret Gordon, Aaron Zvi Chesler, Feigue Tzeiman, David Chesler ... (+301 more)
+9        316        1384         Daniela Czesler, Hana Krantzenblum, Avichai Chesler, Ronen Chesler ... (+312 more)
+10       548        1932         Gabriel Schachter, Itai Schachter, <private> Kawesch, Adi Czesler ... (+544 more)
+11       591        2523         Emily (Hadassa) B Stein, <private> Kawesch, <private> Goldberg, <private> KaweschStein ... (+587 more)
+12       674        3197         Ester Shifrin, Freida Lieberman, Ms Lilia Teresa Grunbaum, Mr Henry Grunbaum ... (+670 more)
+13       152        3349         Minnie Hirsch, Chaim James Goldberg, Schmuel Goldberg, Kushel Azev ... (+148 more)
+14       148        3497         Harold Krainin, Charles Francis Glueck, Abramel  Abram Azoff, Yosef Azev ... (+144 more)
+15       20         3517         Sosha  Sophia Azev, Dobra Azev, Nathan Boyavsky  Boyer, Anna Miller ... (+16 more)
+16       38         3555         Phillip Miller, Bessie Miller, Charles Miller, Fanny Miller ... (+34 more)
+17       4          3559         William Howard Pritchett, Robert Freedberg, Ruth Celia Azoff, Stisya Bitansky
+
+==============================================================================
+3. SHORTEST GRAPH HOPS (Parent/Child = 1, Sibling = 1, Spouse = 1)
+Reachable people: 3559 / 3559 (Unreachable/disconnected: 0)
+
+Degree   Count      Cumulative   Sample People
+------------------------------------------------------------------------------
+0        1          1            David Scott Chesler
+1        8          9            Rhoda Corde, Diane Marie Barry, Lauren Rose Chesler, Sean Barry Chesler ... (+4 more)
+2        19         28           Rose Zarin, מוריה צ'סלר, Shoshana Miriam Chesler-Mitchneck, Aharon Betzalel Chesler ... (+15 more)
+3        60         88           Sandor Chesler, Nathan Nisen Ezra Chesler, Sarah Rachel Czesler, Ruth Coopersmith ... (+56 more)
+4        155        243          Aharon Hersh Hersh Chesler, (Mor ?) Deutsch, Isadore ? Schwartz, Julius Adoff ... (+151 more)
+5        288        531          Julie Watson, Abraham Chesler, Samuel (Shmuel) Leib Chesler, Samuel Adov ... (+284 more)
+6        338        869          Moshe Czesler, Beile Zabludovsky, Shmuel Chesler, Isaac Chesler ... (+334 more)
+7        383        1252         Lillian Barret Gordon, Aaron Zvi Chesler, Feigue Tzeiman, David Chesler ... (+379 more)
+8        586        1838         Daniela Czesler, Hana Krantzenblum, Avichai Chesler, Ronen Chesler ... (+582 more)
+9        667        2505         Gabriel Schachter, Itai Schachter, Emily (Hadassa) B Stein, <private> Kawesch ... (+663 more)
+10       677        3182         Ester Shifrin, Freida Lieberman, Ms Lilia Teresa Grunbaum, Mr Henry Grunbaum ... (+673 more)
+11       163        3345         Minnie Hirsch, Chaim James Goldberg, Schmuel Goldberg, Kushel Azev ... (+159 more)
+12       159        3504         Harold Krainin, Charles Francis Glueck, Abramel  Abram Azoff, Yosef Azev ... (+155 more)
+13       31         3535         Sosha  Sophia Azev, Dobra Azev, Nathan Boyavsky  Boyer, Phillip Miller ... (+27 more)
+14       21         3556         Shlomo Bitansky, Mollie E Azoff, William Azoff, Dorothy Azoff Sax ... (+17 more)
+15       3          3559         Robert Freedberg, Ruth Celia Azoff, Stisya Bitansky

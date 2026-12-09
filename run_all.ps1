@@ -72,3 +72,6 @@ python draw_diamonds.py --ged "merged_geni_master.ged" --out-prefix "diamond"
 
 python cousin_weddings_dossier.py --ged "merged_geni_master.ged" --out "cousin_weddings_dossier.txt"
 
+
+python degree_counts.py --ged "merged_geni_master.ged" --main-person "$MainPerson" --out "degrees_of_separation.txt"
+

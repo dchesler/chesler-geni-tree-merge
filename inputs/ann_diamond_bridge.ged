@@ -1,0 +1,183 @@
+﻿0 HEAD
+1 SOUR Manual_Bridge_Patch
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+0 @I5677486413410050459@ INDI
+1 NAME John /Gorman/
+1 SEX M
+1 DEAT
+2 DATE 2 FEB 1972
+1 FAMS @F5677486474980050466@
+0 @I6000000009126196475@ INDI
+1 NAME John Patrick (Buddy) /Gorman/
+1 SEX M
+1 BIRT
+2 DATE ABT 21 DEC 1931
+2 PLAC Charlestown, MA
+1 DEAT
+2 DATE 3 MAR 1999
+2 PLAC Bronxville, NY
+1 FAMC @F5677486474980050466@
+1 FAMS @F5677478042260050032@
+0 @I5686454352060027825@ INDI
+1 NAME Martin L. /Gillespie Sr./
+1 SEX M
+1 BIRT
+2 DATE 26 FEB 1931
+2 PLAC New York City, NY
+1 DEAT
+2 DATE 13 AUG 2008
+2 PLAC Rockaway, Queens, NY
+1 BURI
+2 PLAC Calverton National Cemetery, Calverton, Suffolk County, NY (Section 32, Site 111)
+1 NOTE Obituary ("Martin L. Gillespie, Engineer", By The Wave, August 15, 2008): https://rockawave.com1 NOTE Find a Grave Memorial #72373638 (US Air Force, Korea): https://findagrave.com1 FAMC @F_ANN_GILLESPIE_PAR@
+1 FAMS @F5686454352110027826@
+0 @I_ANN_RICHARD_GILLESPIE@ INDI
+1 NAME Richard /Gillespie/
+1 SEX M
+1 RESI
+2 PLAC Kings Park, NY
+1 FAMC @F_ANN_GILLESPIE_PAR@
+1 FAMS @F_ANN_GILLESPIE_JOY@
+0 @I_ANN_CHARLES_GILLESPIE@ INDI
+1 NOTE Obituary (The Times of Trenton): https://nj.com
+1 NOTE Obituary (The Times of Trenton): https://nj.com
+1 NAME Charles Lewis /Gillespie/
+1 SEX M
+1 BIRT
+2 DATE ABT 1922
+2 PLAC Cincinnati, OH
+1 DEAT
+2 DATE 24 JUL 2008
+2 PLAC Trenton, NJ
+1 FAMC @F_ANN_GILLESPIE_PAR@
+0 @I_ANN_JAMES_GILLESPIE@ INDI
+1 NAME James /Gillespie/
+1 SEX M
+1 RESI
+2 PLAC East Meadow, NY
+1 FAMC @F_ANN_GILLESPIE_PAR@
+0 @I_ANN_GILLESPIE_FATH@ INDI
+1 NAME Rexford Elton /Gillespie/
+1 SEX M
+1 FAMS @F_ANN_GILLESPIE_PAR@
+0 @I_ANN_GILLESPIE_MOTH@ INDI
+1 NAME Rose Mary /Carroll/
+1 SEX F
+1 FAMS @F_ANN_GILLESPIE_PAR@
+0 @F_ANN_GILLESPIE_PAR@ FAM
+1 HUSB @I_ANN_GILLESPIE_FATH@
+1 WIFE @I_ANN_GILLESPIE_MOTH@
+1 CHIL @I5686454352060027825@
+1 CHIL @I_ANN_RICHARD_GILLESPIE@
+1 CHIL @I_ANN_CHARLES_GILLESPIE@
+1 CHIL @I_ANN_JAMES_GILLESPIE@
+0 @I5677500394360103072@ INDI
+1 NOTE Obituary (Mangano Family Funeral Homes): https://manganofh.com
+1 NOTE Obituary (Mangano Family Funeral Homes): https://manganofh.com
+1 NAME Teresa Frances (Theresa) /Anthony/
+1 SEX F
+1 DEAT
+2 DATE 8 NOV 2023
+2 PLAC Middle Island, NY
+1 FAMS @F5686561541770061214@
+1 FAMS @F5686573380790049829@
+0 @I5686573336800049822@ INDI
+1 NAME John Gerard /Kelly/
+1 SEX M
+1 FAMS @F5686573380790049829@
+0 @I5686561527660061207@ INDI
+1 NAME William Benedict /Joy Jr./
+1 SEX M
+1 BIRT
+2 DATE 27 OCT 1924
+2 PLAC Bronx, NY
+1 DEAT
+2 DATE 26 APR 2008
+2 PLAC Rutland Regional Medical Center, Rutland, VT (res. Mount Holly, VT)
+1 BURI
+2 PLAC St. Raymond's Cemetery, Bronx, NY
+1 NOTE US Army WWII (1943-1946, heavy artillery, Central Europe & Rhineland); 50-yr welder & steamfitter, Steamfitters Local 638; Commander, Proctorsville American Legion Post 4. Predeceased by stepson Neil Belden; survived by stepchildren Brandie Giddings (Pittsford, VT) and Ron Euber (Brandon, VT), 5 grandchildren, and 12 great-grandchildren.
+1 NOTE Obituary (Rutland Herald, Apr 29, 2008): https://rutlandherald.com1 FAMC @F_ANN_JOY_PAR@
+1 FAMS @F5686561541770061214@
+1 FAMS @F_ANN_JOY_CAMILLA@
+1 FAMS @F_ANN_JOY_MARIE@
+0 @I_ANN_CATHERINE_JOY@ INDI
+1 NAME Catherine /Joy/
+1 SEX F
+1 RESI
+2 PLAC Kings Park, NY
+1 FAMC @F_ANN_JOY_PAR@
+1 FAMS @F_ANN_GILLESPIE_JOY@
+0 @I_ANN_JOY_FATH@ INDI
+1 NAME William /Joy Sr./
+1 SEX M
+1 FAMS @F_ANN_JOY_PAR@
+0 @I_ANN_JOY_MOTH@ INDI
+1 NAME Katherine /Higgins/
+1 SEX F
+1 FAMS @F_ANN_JOY_PAR@
+0 @F_ANN_JOY_PAR@ FAM
+1 HUSB @I_ANN_JOY_FATH@
+1 WIFE @I_ANN_JOY_MOTH@
+1 CHIL @I5686561527660061207@
+1 CHIL @I_ANN_CATHERINE_JOY@
+1 CHIL @I_ANN_PEGGY_JOY_STRATMAN@
+1 CHIL @I_ANN_BERNICE_JOY_OCONNELL@
+0 @F5686561541770061214@ FAM
+1 HUSB @I5686561527660061207@
+1 WIFE @I5677500394360103072@
+0 @F_ANN_GILLESPIE_JOY@ FAM
+1 HUSB @I_ANN_RICHARD_GILLESPIE@
+1 WIFE @I_ANN_CATHERINE_JOY@
+1 CHIL @I_ANN_GILLESPIE_JOY_CHILD@
+0 @I_ANN_PEGGY_JOY_STRATMAN@ INDI
+1 NAME Peggy /Joy/
+1 _MARNM Stratman
+1 SEX F
+1 RESI
+2 PLAC Proctorsville, VT
+1 NOTE Sister of William B. Joy Jr. (per Rutland Herald obituary, Apr 29, 2008).
+1 FAMC @F_ANN_JOY_PAR@
+0 @I_ANN_BERNICE_JOY_OCONNELL@ INDI
+1 NAME Bernice /Joy/
+1 _MARNM O'Connell
+1 SEX F
+1 RESI
+2 PLAC Virginia Beach, VA
+1 NOTE Sister of William B. Joy Jr. (per Rutland Herald obituary, Apr 29, 2008).
+1 FAMC @F_ANN_JOY_PAR@
+0 @I_ANN_CAMILLA_JOY@ INDI
+1 NAME Camilla /Joy/
+1 SEX F
+1 NOTE Predeceased wife of William Benedict Joy Jr. (per Rutland Herald obituary, Apr 29, 2008).
+1 FAMS @F_ANN_JOY_CAMILLA@
+0 @I_ANN_WILLIAM_JOY_III@ INDI
+1 NAME William /Joy III/
+1 SEX M
+1 NOTE Predeceased son of William Benedict Joy Jr. and Camilla Joy (per Rutland Herald obituary, Apr 29, 2008).
+1 FAMC @F_ANN_JOY_CAMILLA@
+0 @F_ANN_JOY_CAMILLA@ FAM
+1 HUSB @I5686561527660061207@
+1 WIFE @I_ANN_CAMILLA_JOY@
+1 CHIL @I_ANN_WILLIAM_JOY_III@
+0 @I_ANN_MARIE_FLETCHER@ INDI
+1 NAME Marie /Fletcher/
+1 _MARNM Joy
+1 SEX F
+1 RESI
+2 PLAC Mount Holly, VT
+1 NOTE Widow of William Benedict Joy Jr. (married Apr 1, 2007).
+1 FAMS @F_ANN_JOY_MARIE@
+0 @F_ANN_JOY_MARIE@ FAM
+1 HUSB @I5686561527660061207@
+1 WIFE @I_ANN_MARIE_FLETCHER@
+1 MARR
+2 DATE 1 APR 2007
+0 @I_ANN_GILLESPIE_JOY_CHILD@ INDI
+1 NAME [Child of Richard & Catherine] /Gillespie/
+1 NOTE Placeholder child of Richard Gillespie and Catherine (Joy) Gillespie.
+1 FAMC @F_ANN_GILLESPIE_JOY@
+0 TRLR

@@ -1,4 +1,4 @@
-import argparse
+﻿import argparse
 import os
 import re
 from gedcom_io import parse_gedcom
@@ -160,7 +160,9 @@ def main():
     parser = argparse.ArgumentParser(description="Render up to 3 loops (Gold, Purple, Green) with step numbers and relation labels.")
     parser.add_argument("--type", choices=["close", "true", "pedigree", "flagged", "all"], default="close")
     parser.add_argument("--loops", default="", help="Up to 3 loops, e.g. 'close:19,pedigree:5'")
-    parser.add_argument("--no-stem", dest="include_stem", action="store_false", help="Hide the connection path from David.")
+    parser.add_argument("--main-person", default="David Scott Chesler", help="Focal person for stem and cycle orientation.")
+    parser.add_argument("--out-dot", default=OUT_DOT, help="Output .dot file path.")
+    parser.add_argument("--no-stem", dest="include_stem", action="store_false", help="Hide the connection path from main person.")
     parser.set_defaults(include_stem=True)
     args = parser.parse_args()
 
@@ -199,10 +201,11 @@ def main():
             active_fams.append((fx, h, w, chils))
             all_nodes.update(x for x in (h, w, *members) if x and x in indis)
 
-    port_sets = [(":se", ":e", ":ne"), (":sw", ":w", ":nw"), (":s", ":e", ":n")]
+    port_sets = [(":s", ":e", ":n"), (":s", ":w", ":n"), (":se", ":e", ":ne")]
 
-    with open(OUT_DOT, "w", encoding="utf-8") as out:
-        out.write('digraph FocusedLoops {\n  graph [rankdir=TB, splines=polyline, nodesep=0.65, ranksep=1.05, fontname="Segoe UI"];\n')
+    out_dot_path = args.out_dot
+    with open(out_dot_path, "w", encoding="utf-8") as out:
+        out.write('digraph FocusedLoops {\n  graph [rankdir=TB, splines=line, nodesep=0.75, ranksep=1.25, fontname="Segoe UI"];\n')
         out.write('  node [shape=box, style="rounded,filled", fontname="Segoe UI", fontsize=10, margin="0.14,0.07"];\n')
         out.write('  edge [fontname="Segoe UI", fontsize=9, penwidth=2.4, arrowsize=0.8];\n\n')
         for ix in sorted(all_nodes):
@@ -232,27 +235,37 @@ def main():
                     out.write(f'  {fid} -> {c.strip("@")} [color="#1f2937", penwidth=2.4, weight=10];\n')
 
         out.write("\n")
-        for ux, vx, fx, rel_type, rel_lbl in resolved_stem_steps:
+        for s_idx, (ux, vx, fx, rel_type, rel_lbl) in enumerate(resolved_stem_steps):
             if ux in all_nodes and vx in all_nodes and fx:
-                uid, vid, fid = ux.strip("@"), vx.strip("@"), fx.strip("@")
-                u_port = f"{uid}:sw" if rel_type in ("spouses", "parent-child") else f"{uid}:nw"
-                v_port = f"{vid}:nw" if rel_type in ("parent-child", "siblings") else f"{vid}:sw"
-                out.write(f'  {u_port} -> {fid}:w [dir=forward, color="#d97706", fontcolor="#b45309", penwidth=3.0, style=dashed, constraint=false, xlabel=" {rel_lbl}"];\n')
-                out.write(f'  {fid}:w -> {v_port} [dir=forward, color="#d97706", penwidth=3.0, style=dashed, constraint=false];\n')
+                uid, vid = ux.strip("@"), vx.strip("@")
+                if rel_type == "siblings":
+                    out.write(f'  {uid}:n -> {vid}:n [id="sib_stem_{s_idx}", dir=forward, color="#d97706", fontcolor="#b45309", penwidth=3.0, style=dashed, constraint=false, xlabel=" {rel_lbl}"];\n')
+                elif rel_type == "spouses":
+                    out.write(f'  {uid}:s -> {vid}:s [id="sp_stem_{s_idx}", dir=forward, color="#d97706", fontcolor="#b45309", penwidth=3.0, style=dashed, constraint=false, xlabel=" {rel_lbl}"];\n')
+                else:
+                    out.write(f'  {uid} -> {vid} [dir=forward, color="#d97706", fontcolor="#b45309", penwidth=3.0, style=dashed, constraint=false, xlabel=" {rel_lbl}"];\n')
 
         out.write("\n")
+        sp_ports = [":sw", ":s", ":se"]
+        sib_ports = [":nw", ":n", ":ne"]
+        pc_ports = [(":sw", ":nw"), (":s", ":n"), (":se", ":ne")]
         for idx, step_idx, ux, vx, fx, rel_type, rel_lbl in resolved_steps:
             _, _, edge_col, font_col = PALETTE[idx]
-            p_down, p_mid, p_up = port_sets[idx]
+            sp_p, sib_p = sp_ports[idx % 3], sib_ports[idx % 3]
+            p_bot, p_top = pc_ports[idx % 3]
             if ux in all_nodes and vx in all_nodes and fx:
-                uid, vid, fid = ux.strip("@"), vx.strip("@"), fx.strip("@")
-                u_port = f"{uid}{p_down}" if rel_type in ("spouses", "parent-child") else f"{uid}{p_up}"
-                v_port = f"{vid}{p_up}" if rel_type in ("parent-child", "siblings") else f"{vid}{p_down}"
-                out.write(f'  {u_port} -> {fid}{p_mid} [dir=forward, color="{edge_col}", fontcolor="{font_col}", penwidth=3.6, style=bold, constraint=false, xlabel=" #{step_idx}: {rel_lbl}"];\n')
-                out.write(f'  {fid}{p_mid} -> {v_port} [dir=forward, color="{edge_col}", penwidth=3.6, style=bold, constraint=false];\n')
+                uid, vid = ux.strip("@"), vx.strip("@")
+                if rel_type == "siblings":
+                    out.write(f'  {uid}{sib_p} -> {vid}{sib_p} [id="sib_{idx}_{step_idx}", dir=forward, color="{edge_col}", fontcolor="{font_col}", penwidth=3.0, style=bold, constraint=false, xlabel=" #{step_idx}: {rel_lbl}"];\n')
+                elif rel_type == "spouses":
+                    out.write(f'  {uid}{sp_p} -> {vid}{sp_p} [id="sp_{idx}_{step_idx}", dir=forward, color="{edge_col}", fontcolor="{font_col}", penwidth=3.0, style=bold, constraint=false, xlabel=" #{step_idx}: {rel_lbl}"];\n')
+                elif rel_type == "parent-child":
+                    out.write(f'  {uid}{p_bot} -> {vid}{p_top} [dir=forward, color="{edge_col}", fontcolor="{font_col}", penwidth=3.0, style=bold, constraint=false, xlabel=" #{step_idx}: {rel_lbl}"];\n')
+                else:
+                    out.write(f'  {uid}{p_top} -> {vid}{p_bot} [dir=forward, color="{edge_col}", fontcolor="{font_col}", penwidth=3.0, style=bold, constraint=false, xlabel=" #{step_idx}: {rel_lbl}"];\n')
         out.write("}\n")
 
-    print(f"[Step 5] DONE! Wrote {len(all_nodes)} people, {len(active_fams)} families to {OUT_DOT}")
+    print(f"[Step 5] DONE! Wrote {len(all_nodes)} people, {len(active_fams)} families to {out_dot_path}")
 
 if __name__ == "__main__":
     main()

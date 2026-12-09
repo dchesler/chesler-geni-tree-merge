@@ -1,28 +1,42 @@
-﻿# Feature Specification: Genealogy Loop Visualizer, Diamond Finder & Degree Analyzer
+﻿# Feature Specification: End-to-End Geni Export Merger, Tree Visualizer & Kinship Analyzer
 
 **Feature Branch**: `001-genealogy-loops-and-diamond`  
 **Created**: 2026-12-09  
-**Status**: Proof of Concept (POC)  
-**Input**: Multi-export Geni GEDCOM files + curated bridge GEDCOM (`inputs/ann_diamond_bridge.ged`)
+**Status**: Active / Proof of Concept (POC) for 4-Corner Diamond Renderer  
+**Input**: Geni Forest GEDCOM exports (`inputs/export-*.ged`), Geni descendant PDFs (`inputs/*.pdf`), and curated bridge GEDCOMs (`inputs/ann_diamond_bridge.ged`)
 
 ## User Scenarios & Testing
 
-### User Story 1 - Curated Bridge Data & Master GEDCOM Merge (Priority: P1)
-Merge curated obituary URLs, dates, maiden names (`Corcoran`, `Archetti`, `Higgins`, `Carroll`), inline nicknames (`Betty`, `Buddy`, `Billy Boy`, `Little Peggy`), and placeholder child nodes from `inputs/ann_diamond_bridge.ged` into `merged_geni_master.ged` via `.\run_all.ps1`.
+### User Story 1 - Multi-Source Geni Data Gathering & Master GEDCOM Merge (Priority: P1)
+As a genealogist working around Geni's export size limits and private-branch restrictions, I want to combine partial Forest GEDCOM exports, Geni descendant PDF charts (with embedded Geni profile URIs), and curated bridge/obituary GEDCOM files into a single deduplicated `merged_geni_master.ged` so I have one unified master file for Topola and downstream scripts.
 
-### User Story 2 - Loop Highlighting with Curved Sibling/Spouse Arcs (Priority: P2)
-Render multi-loop generational trees (`step5_highlight_loops.py` + `dot -Tsvg`) using `splines=line` with directional port offsets (`:sw/:s/:se`) for straight parallel parent-child edges, and post-process `sib_*` (upward) and `sp_*` (downward) edges into quadratic Bezier curves (`curve_svg_arcs.py`).
+**Acceptance Scenarios**:
+1. **Given** multiple overlapping `inputs/export-Forest.*.ged` files, **When** `step1_merge_geni.py` runs, **Then** records sharing a Geni xref (`@I...@`) are unioned without duplicating `INDI` entries.
+2. **Given** `inputs/*.pdf` descendant charts containing embedded `https://geni.com...` links, **When** `step1b_import_pdfs.py` runs, **Then** PDF nodes anchor onto matching Geni IDs and repair bidirectional `FAMC`/`FAMS` pointers.
+3. **Given** `inputs/ann_diamond_bridge.ged` containing curated obituary URLs (`1 NOTE`), dates, maiden names (`Corcoran`, `Archetti`, `Higgins`, `Carroll`), inline nicknames, and `[Child of Richard & Catherine] /Gillespie/`, **When** `step1c_link_bridges.py` and `dedup_families.py` run, **Then** duplicate `FAM` records collapse cleanly and `merged_geni_master.ged` loads cleanly in Topola Viewer.
+
+---
+
+### User Story 2 - Generational Tree & Multi-Loop SVG Visualization (Priority: P2)
+As a user analyzing large generational trees and complex marriage loops, I want both a full generational SVG (`family_tree_generational.svg`) and focused loop SVGs (`rhoda_armand_top3_loops.svg`, `ann_diamond.svg`) rendered via Graphviz DOT with straight port-offset parent-child lines and curved Bezier sibling/spouse arcs.
+
+**Acceptance Scenarios**:
+1. **Given** `merged_geni_master.ged` and a `MainPerson`, **When** `step3_build_svg.py` and `dot -Tsvg` run, **Then** `family_tree_generational.svg` renders ranked generations anchored on `MainPerson`'s oldest sibling.
+2. **Given** `step4_dual_relations.py` detects close loops (`<= 2` gen span) and pedigree collapse in `dual_relationships_report.txt`, **When** `step5_highlight_loops.py`, `dot -Tsvg`, and `curve_svg_arcs.py` run, **Then** parallel parent-child edges are straight (`splines=line` + `:sw/:s/:se` ports), sibling edges arch upward (`Q` Bezier), and spouse edges arch downward.
+
+---
 
 ### User Story 3 - Automated 4-Corner Cousin Diamond Finder & Rotated SVG Renderer (Priority: P3 - POC)
-Scan `merged_geni_master.ged` (`find_diamonds.py`) for canonical 8-spouse, 4-corner mutual-cousin diamonds (`Diamond #1: Gorman/Corcoran <-> Anthony/Archetti <-> Joy/Higgins <-> Gillespie/Carroll`) and render `diamond_1.svg` (`draw_diamonds.py`) as a 45° rotated diagram with -45° counter-rotated horizontal labels.
+As a genealogist studying rare "double mutual cousin" squares, I want `find_diamonds.py` to scan `merged_geni_master.ged` for canonical 8-spouse, 4-corner mutual-cousin diamonds (`Diamond #1: Gorman/Corcoran <-> Anthony/Archetti <-> Joy/Higgins <-> Gillespie/Carroll`) and `draw_diamonds.py` to render `diamond_1.svg` as a 45° rotated diagram with -45° counter-rotated horizontal labels.
+
+---
 
 ### User Story 4 - First-Cousin Wedding Dossier & Degrees of Separation Counts (Priority: P4)
-Generate `cousin_weddings_dossier.txt` (`cousin_weddings_dossier.py`) detailing all first-cousin marriages (wedding dates/places, submitters, timestamps, fallback birth/death places, and Geni profile URLs) and compute full-tree reachability tables in `degrees_of_separation.txt` (`degree_counts.py`) across Civil/Consanguinity (blood-only, sibling=2), Social/In-Law (spouse=1, sibling=2), and Shortest Graph Hops (sibling=1, spouse=1).
+As a researcher auditing cousin marriages and tree reachability, I want `cousin_weddings_dossier.py` to output `cousin_weddings_dossier.txt` (wedding dates/places, submitters, timestamps, fallback birth/death places, and Geni profile URLs) and `degree_counts.py` to output `degrees_of_separation.txt` across Civil/Consanguinity (blood-only, sibling=2), All Relatives/In-Laws (spouse=1, sibling=2), and Shortest Graph Hops (sibling=1, spouse=1).
 
 ## Functional Requirements
-- **FR-001**: Preserve curated obituary URLs (`1 NOTE`), dates, maiden names, and `[Child of Richard & Catherine] /Gillespie/` in `inputs/ann_diamond_bridge.ged`.
-- **FR-002**: Emit `splines=line`, port offsets, and `sib_`/`sp_` XML `id` tags in `step5_highlight_loops.py`.
-- **FR-003**: Rewrite `sib_*` and `sp_*` SVG paths into quadratic Bezier curves (`Q`) and center labels at the curve apex in `curve_svg_arcs.py`.
-- **FR-004**: Detect canonical 4-cycles `(G1, G2, G3, G4)` of grandparent families with 8 distinct spouses and inward children in `find_diamonds.py`.
-- **FR-005**: Render `diamond_<N>.svg` with 45° rotated brackets, horizontal labels, inline nicknames, and outer sibling ticks in `draw_diamonds.py`.
-- **FR-006**: Generate `cousin_weddings_dossier.txt` and `degrees_of_separation.txt` automatically on every `run_all.ps1` execution.
+- **FR-001**: Merge overlapping Geni GEDCOMs (`step1_merge_geni.py`), descendant PDFs (`step1b_import_pdfs.py`), and curated bridge GEDCOMs (`step1c_link_bridges.py`) into Topola-compatible GEDCOM 5.5.1 (`merged_geni_master.ged`).
+- **FR-002**: Deduplicate `FAM` records sharing identical spouse pairs (`dedup_families.py`) and audit tree integrity (`step2_audit_tree.py`).
+- **FR-003**: Generate generational DOT/SVG (`step3_build_svg.py`) and loop-highlighted DOT/SVG (`step5_highlight_loops.py` + `curve_svg_arcs.py`).
+- **FR-004**: Detect canonical 8-spouse, 4-corner cousin diamonds (`find_diamonds.py`) and render 45° rotated SVGs (`draw_diamonds.py`).
+- **FR-005**: Generate `cousin_weddings_dossier.txt` and `degrees_of_separation.txt` automatically inside `run_all.ps1`.

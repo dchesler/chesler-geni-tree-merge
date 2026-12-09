@@ -69,3 +69,6 @@ python find_diamonds.py --ged "merged_geni_master.ged"
 
 python draw_diamonds.py --ged "merged_geni_master.ged" --out-prefix "diamond"
 
+
+python cousin_weddings_dossier.py --ged "merged_geni_master.ged" --out "cousin_weddings_dossier.txt"
+

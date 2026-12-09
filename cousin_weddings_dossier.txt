@@ -1,0 +1,47 @@
+=== DOSSIER OF FIRST-COUSIN WEDDINGS (WHEN, WHERE, WHO REPORTED, FALLBACK PLACES) ===
+
+Total first-cousin marriages detected: 2
+
+==============================================================================
+#1 <private> Soskin + Leah (Lilly) Merrian
+  Shared Grandparent(s): Daniel Fox, Rokha Fuks  Fuchs
+  Wedding Family ID:     @F6000000001052427127@
+  Wedding Date/Place:    10 MAR 1936
+  Family Reported By:    Inherited from spouse profile
+  Children (3):          <private> Soskin, <private> Soskin, Linda Soskin
+
+  Spouse 1:
+  - <private> Soskin [@I6000000001052413350@]
+    Geni URL: https://geni.com/people/-/6000000001052413350
+    Born:     Unknown
+    Died:     Unknown
+    Reported: Doreen Anne Bowman (Last modified: 28 APR 2022)
+
+  Spouse 2:
+  - Leah (Lilly) Merrian [@I6000000001052413302@]
+    Geni URL: https://geni.com/people/-/6000000001052413302
+    Born:     2 JAN 1911 @ Bethnal Green
+    Died:     15 MAR 1982 @ London
+    Reported: Doreen Anne Bowman (Last modified: 13 SEP 2018)
+
+==============================================================================
+#2 Yankif Shifrin + Henya Shifrin d. 1941, Belarus
+  Shared Grandparent(s): Hannah Shifrin, Laishke Lazer Shifrin
+  Wedding Family ID:     @F_PDF_P4_316@
+  Wedding Date/Place:    Unknown
+  Family Reported By:    Shifrin PDF Book
+  Children (3):          ? Shifrin, ? Shifrin, ? Shifrin
+
+  Spouse 1:
+  - Yankif Shifrin [@I_PDF_P4_389@]
+    Geni URL: PDF-only (no direct Geni ID)
+    Born:     Belarus
+    Died:     Unknown
+    Reported: Shifrin PDF Book
+
+  Spouse 2:
+  - Henya Shifrin d. 1941, Belarus [@I_PDF_P4_369@]
+    Geni URL: PDF-only (no direct Geni ID)
+    Born:     Unknown
+    Died:     Unknown
+    Reported: Shifrin PDF Book

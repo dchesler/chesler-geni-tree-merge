@@ -1,4 +1,5 @@
-﻿import re
+﻿from errata_loader import get_highlight_ids
+import re
 
 def extract_metadata(records):
     years, sex, fam_parents = {}, {}, {}
@@ -170,7 +171,7 @@ def write_loops_dot(dot_path, loop_summaries, names, sex, years, anchor_xref):
                 row_ids.append(nid)
                 yr = f" ({years[nx]})" if nx in years else ""
                 lbl = f"{names[nx]}{yr}".replace('"', '\\"')
-                if nx == anchor_xref or nx in ("@I5630138687570101680@", "@I5630264564250081239@"):
+                if nx == anchor_xref or nx.strip("@") in get_highlight_ids():
                     fill, bord = "#fff2b2", "#d48806"
                 elif nx in loop_set:
                     fill, bord = ("#ffe4ec", "#d96b8a") if sex.get(nx) == "F" else ("#dceeff", "#5b9bd5")
@@ -379,5 +380,6 @@ def summarize_loop_verbiage(closed_loop, adj, names, years, sex, fam_parents):
         apex_tag = " -> ".join(apexes) if len(apexes) > 1 else apexes[0]
         summary = f"[Apex: {apex_tag}] {summary}"
     return summary
+
 
 

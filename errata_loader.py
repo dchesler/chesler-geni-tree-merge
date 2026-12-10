@@ -57,3 +57,16 @@ def get_verified_large_gap_pairs(ini_path="errata.ini"):
             if a and b:
                 pairs.append((a, b))
     return pairs
+
+def get_step0_strip_rules(ini_path="errata.ini"):
+    cfg = load_errata(ini_path)
+    strip_spouses_of = set()
+    drop_token_sets = []
+    if "step0_strip_spouses_of" in cfg:
+        strip_spouses_of = {k.strip() for k in cfg["step0_strip_spouses_of"].keys() if k.strip()}
+    if "step0_drop_records_matching" in cfg:
+        for _, val in cfg["step0_drop_records_matching"].items():
+            toks = [t.strip().lower() for t in val.split(",") if t.strip()]
+            if toks:
+                drop_token_sets.append(toks)
+    return strip_spouses_of, drop_token_sets

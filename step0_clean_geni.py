@@ -1,95 +1,67 @@
-import os
+﻿import os
+import re
 from gedcom_io import parse_gedcom
+from errata_loader import get_step0_strip_rules
 
-INPUT_DIR = r"D:\Program Files XP\Genealogy\GeniRobertDownloads.2026\ToMergeAI"
-TARGET_XREF = "@I5630278256870021358@"
-TARGET_RFN = "geni:5630278256870021358"
+INPUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "inputs")
 
-def is_mistake_rose(rec):
-    if rec["tag"] != "INDI":
+def matches_drop_rule(rec, drop_token_sets):
+    if rec["tag"] != "INDI" or not drop_token_sets:
         return False
-    for l in rec["lines"]:
-        if l.startswith("1 NAME "):
-            norm = l[7:].replace("/", " ").lower()
-            if "mistake" in norm and "rose" in norm and "lefkowitz" in norm:
-                return True
-    return False
+    blob = " ".join([rec["header"]] + rec["lines"]).lower()
+    norm = re.sub(r"[^a-z0-9]+", " ", blob)
+    return any(all(tok in norm for tok in tok_set) for tok_set in drop_token_sets)
 
-def clean_file(filepath):
+def clean_file(filepath, strip_spouses_of, drop_token_sets):
     records = parse_gedcom(filepath)
-
-    target_indis = {
-        r["xref"] for r in records
-        if r["tag"] == "INDI" and (
-            r["xref"] == TARGET_XREF or f"1 RFN {TARGET_RFN}" in r["lines"]
-        )
-    }
-    mistake_indis = {r["xref"] for r in records if is_mistake_rose(r) and r["xref"]}
+    drop_indis = {r["xref"] for r in records if r["xref"] and matches_drop_rule(r, drop_token_sets)}
 
     target_fams = set()
-    target_cars = set()
+    target_spouses = set()
     for r in records:
-        if r["tag"] == "FAM":
-            husbs = {l.split(" ", 2)[2].strip() for l in r["lines"] if l.startswith("1 HUSB @")}
-            if husbs & target_indis:
+        if r["tag"] == "FAM" and r["xref"]:
+            husb = next((l.split(" ", 2)[2].strip() for l in r["lines"] if l.startswith("1 HUSB @")), None)
+            wife = next((l.split(" ", 2)[2].strip() for l in r["lines"] if l.startswith("1 WIFE @")), None)
+            if husb in strip_spouses_of and wife:
                 target_fams.add(r["xref"])
-                for l in r["lines"]:
-                    if l.startswith("1 CHIL @"):
-                        target_cars.add(l.split(" ", 2)[2].strip())
+                target_spouses.add(wife)
+            elif wife in strip_spouses_of and husb:
+                target_fams.add(r["xref"])
+                target_spouses.add(husb)
 
-    drop_indis = target_cars | mistake_indis
+    all_drop_indis = target_spouses | drop_indis
     drop_fams = set(target_fams)
-
-    # Also drop any FAM that becomes completely empty after removing Mistake-Rose Lefkowitz
     for r in records:
-        if r["tag"] == "FAM" and r["xref"] not in drop_fams:
-            rem_members = [
-                l.split(" ", 2)[2].strip() for l in r["lines"]
-                if l.startswith(("1 HUSB @", "1 WIFE @", "1 CHIL @"))
-                and l.split(" ", 2)[2].strip() not in drop_indis
-            ]
-            if not rem_members:
+        if r["tag"] == "FAM" and r["xref"] and r["xref"] not in drop_fams:
+            rem = [l for l in r["lines"] if l.startswith(("1 HUSB @", "1 WIFE @", "1 CHIL @")) and l.split(" ", 2)[2].strip() not in all_drop_indis]
+            if not rem:
                 drop_fams.add(r["xref"])
 
-    if not drop_indis and not drop_fams:
-        return 0, 0, 0
-
-    aharon_fams_tags = {f"1 FAMS {fx}" for fx in target_fams}
-    drop_fams_tags = {f"1 FAMS {fx}" for fx in drop_fams} | {f"1 FAMC {fx}" for fx in drop_fams}
-    drop_member_tags = (
-        {f"1 HUSB {ix}" for ix in drop_indis}
-        | {f"1 WIFE {ix}" for ix in drop_indis}
-        | {f"1 CHIL {ix}" for ix in drop_indis}
-    )
-
+    strip_fams_tags = {f"1 FAMS {fx}" for fx in target_fams}
     out_lines = []
     for r in records:
-        if r["xref"] in drop_fams or r["xref"] in drop_indis:
+        if r["xref"] in all_drop_indis or r["xref"] in drop_fams:
             continue
         out_lines.append(r["header"])
         for l in r["lines"]:
-            if r["xref"] in target_indis and l in aharon_fams_tags:
+            if r["xref"] in strip_spouses_of and l in strip_fams_tags:
                 continue
-            if r["tag"] == "INDI" and l in drop_fams_tags:
-                continue
-            if r["tag"] == "FAM" and l in drop_member_tags:
+            if r["tag"] == "FAM" and l.startswith(("1 HUSB @", "1 WIFE @", "1 CHIL @")) and l.split(" ", 2)[2].strip() in all_drop_indis:
                 continue
             out_lines.append(l)
 
-    with open(filepath, "w", encoding="utf-8") as out:
-        out.write("\n".join(out_lines) + "\n")
-
-    return len(target_fams), len(target_cars), len(mistake_indis)
+    with open(filepath, "w", encoding="utf-8") as f:
+        f.write("\n".join(out_lines) + "\n")
+    return len(target_fams), len(target_spouses), len(drop_indis)
 
 def main():
-    ged_files = sorted(
-        f for f in os.listdir(INPUT_DIR)
-        if f.lower().endswith(".ged") and f != "merged_geni_master.ged"
-    )
-    print(f"[Step 0] Cleaning {len(ged_files)} source .ged file(s)...", flush=True)
+    strip_spouses_of, drop_token_sets = get_step0_strip_rules()
+    ged_files = sorted(f for f in os.listdir(INPUT_DIR) if f.lower().endswith(".ged"))
+    print(f"[Step 0] Cleaning {len(ged_files)} GEDCOM file(s) using errata.ini rules...", flush=True)
     for fname in ged_files:
-        fams_rm, cars_rm, rose_rm = clean_file(os.path.join(INPUT_DIR, fname))
-        print(f"  - {fname}: removed {fams_rm} fake marriage(s), {cars_rm} car(s), {rose_rm} Mistake-Rose", flush=True)
+        fams_rm, sp_rm, drop_rm = clean_file(os.path.join(INPUT_DIR, fname), strip_spouses_of, drop_token_sets)
+        if fams_rm or sp_rm or drop_rm:
+            print(f"  - {fname}: removed {fams_rm} stripped marriage(s), {sp_rm} stripped spouse(s), {drop_rm} matched record(s)", flush=True)
     print("[Step 0] DONE!", flush=True)
 
 if __name__ == "__main__":

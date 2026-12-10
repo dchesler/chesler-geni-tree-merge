@@ -135,7 +135,7 @@ def main():
     mistake_xrefs = {
         ix for ix, rec in merged.items()
         if rec["tag"] == "INDI" and any(
-            b[0].startswith("1 NAME ") and "mistake-" in b[0].lower()
+            b[0].startswith("1 NAME ") and any(b[0][7:].strip().lower().startswith(p.lower()) for p in get_clean_exclusions()[0])
             for b in rec["blocks"]
         )
     }
@@ -314,6 +314,7 @@ def main():
 
 if __name__ == "__main__":
     main()    
+
 
 
 

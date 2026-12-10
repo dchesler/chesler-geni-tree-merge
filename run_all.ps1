@@ -21,6 +21,9 @@ $ErrorActionPreference = "Stop"
 Set-Location "D:\Program Files XP\Genealogy\GeniRobertDownloads.2026\ToMergeAI"
 $env:GENI_MAIN_PERSON = $MainPerson
 
+Write-Host "=== [0/6] Pre-cleaning Geni GEDCOM exports (errata.ini) ===" -ForegroundColor Cyan
+python step0_clean_geni.py
+
 Write-Host "=== [1/6] Merging Geni GEDCOM exports ===" -ForegroundColor Cyan
 python step1_merge_geni.py
 
@@ -58,26 +61,36 @@ if (-not $Loops -and $p1 -and $p2) {
 if ($Loops) {
     Write-Host "=== [6a/6] Rendering $p1 & $p2 top 3 loops ($Loops) ===" -ForegroundColor Cyan
     python step5_highlight_loops.py --main-person "$MainPerson" --loops "$Loops" --out-dot "family_tree_highlighted.dot"
-    dot -Tsvg family_tree_highlighted.dot -o rhoda_armand_top3_loops.svg
+    dot -Tsvg family_tree_highlighted.dot -o parents_top3_loops.svg
 }
 
-# Also render Ann's Gillespie <-> Joy diamond loop into its own ann_diamond.dot / ann_diamond.svg
-$annBlock = $reportBlocks | Where-Object { $_ -match "Gillespie" -and $_ -match "Joy" } | Select-Object -First 1
-if ($annBlock -match "^Loop #(\d+)") {
-    $annId = "close:$($matches[1])"
-    Write-Host "=== [6b/6] Rendering Ann's diamond loop ($annId) -> ann_diamond.dot / ann_diamond.svg ===" -ForegroundColor Cyan
-    python step5_highlight_loops.py --main-person "$MainPerson" --loops "$annId" --out-dot "ann_diamond.dot"
-    dot -Tsvg ann_diamond.dot -o ann_diamond.svg
+# Render any custom [named_loops] configured in errata.ini
+$namedPairs = python -c "from errata_loader import load_errata; cfg = load_errata(); print('\n'.join(f'{k}={v}' for k, v in cfg['named_loops'].items())) if 'named_loops' in cfg else None"
+foreach ($entry in ($namedPairs -split "`r?`n" | Where-Object { $_ -match "=" })) {
+    $stemName, $kwCsv = $entry.Split("=", 2)
+    $stemName = $stemName.Trim()
+    $kws = $kwCsv.Split(",") | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+    $matchedBlock = $reportBlocks | Where-Object {
+        $blk = $_
+        $ok = $true
+        foreach ($kw in $kws) { if ($blk -notmatch [regex]::Escape($kw)) { $ok = $false; break } }
+        $ok
+    } | Select-Object -First 1
+    if ($matchedBlock -match "^Loop #(\d+)") {
+        $nid = "close:$($matches[1])"
+        Write-Host "=== [6b/6] Rendering named loop '$stemName' ($nid) -> $stemName.dot / $stemName.svg ===" -ForegroundColor Cyan
+        python step5_highlight_loops.py --main-person "$MainPerson" --loops "$nid" --out-dot "$stemName.dot"
+        dot -Tsvg "$stemName.dot" -o "$stemName.svg"
+        python curve_svg_arcs.py "$stemName.svg"
+    }
 }
 
 Write-Host "`nALL DONE! Generated:" -ForegroundColor Green
 Write-Host "  - dual_relationships_report.txt"
 Write-Host "  - family_tree_generational.svg"
-Write-Host "  - rhoda_armand_top3_loops.svg (Loops: $Loops)"
-Write-Host "  - ann_diamond.dot / ann_diamond.svg"
+Write-Host "  - parents_top3_loops.svg (Loops: $Loops)"
 
-python curve_svg_arcs.py ann_diamond.svg
-python curve_svg_arcs.py rhoda_armand_top3_loops.svg
+python curve_svg_arcs.py parents_top3_loops.svg
 python find_diamonds.py --ged "merged_geni_master.ged"
 
 
@@ -88,5 +101,6 @@ python step5b_cousin_weddings.py --ged "merged_geni_master.ged" --out "cousin_we
 
 
 python step2b_degree_counts.py --ged "merged_geni_master.ged" --main-person "$MainPerson" --out "degrees_of_separation.txt"
+
 
 

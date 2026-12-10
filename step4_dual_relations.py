@@ -1,5 +1,6 @@
 ﻿import argparse
 from anchor_utils import resolve_main_context, DEFAULT_MAIN_PERSON
+from errata_loader import get_verified_large_gap_pairs
 import os
 import re
 from gedcom_io import parse_gedcom
@@ -16,12 +17,7 @@ MERGED_GED = os.path.join(INPUT_DIR, "merged_geni_master.ged")
 REPORT_TXT = os.path.join(INPUT_DIR, "dual_relationships_report.txt")
 LOOPS_DOT = os.path.join(INPUT_DIR, "relationship_loops.dot")
 
-ANCHOR_IDS = ("@I5630138687570101680@", "@I5630264564250081239@")
-
-VERIFIED_LARGE_GAP_PAIRS = [
-    ("bernard schwartz", "sari"),
-    ("bernard schwartz", "charlotte"),
-]
+VERIFIED_LARGE_GAP_PAIRS = get_verified_large_gap_pairs()
 
 def normalize_person_name(raw_name):
     s = re.sub(r"\([^)]*\)", "", str(raw_name)).lower()
@@ -65,7 +61,11 @@ def detect_impossible_links(closed_loop, years, names, fam_parents, max_spouse_g
 
         if u_is_parent and v_is_parent and yu and yv:
             gap = abs(yu - yv)
-            if gap > max_spouse_gap:
+            is_verified = any(
+                (a in nu.lower() and b in nv.lower()) or (b in nu.lower() and a in nv.lower())
+                for a, b in VERIFIED_LARGE_GAP_PAIRS
+            )
+            if gap > max_spouse_gap and not is_verified:
                 reasons.append(f"Large spouse age gap ({gap} yrs): {nu} ({yu}) & {nv} ({yv})")
         elif not u_is_parent and v_is_parent and yu and yv and (yu - yv < 13):
             reasons.append(f"Child born <13 yrs after parent: {nu} ({yu}) & parent {nv} ({yv})")
@@ -299,8 +299,8 @@ def main():
                     loop_summaries.append((gen_span, len(cycle_indis), cycle_indis, stem, closed_loop, verbiage))
 
         # Targeted search for ALL simple loops directly connecting your parents (Armand <-> Rhoda)
-    armand_ix = next((ix for ix, nm in names.items() if ix.startswith("@I") and "armand" in normalize_person_name(nm) and "chesler" in normalize_person_name(nm)), None)
-    rhoda_ix = next((ix for ix, nm in names.items() if ix.startswith("@I") and "rhoda" in normalize_person_name(nm) and "corde" in normalize_person_name(nm)), None)
+    armand_ix = ctx["father_xref"]
+    rhoda_ix = ctx["mother_xref"]
     if armand_ix and rhoda_ix:
         shared_fams = {f for f, _ in adj[armand_ix]} & {f for f, _ in adj[rhoda_ix]}
         parent_comp = next((c for c in raw_comps if armand_ix in c and rhoda_ix in c), None)
@@ -390,6 +390,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
 

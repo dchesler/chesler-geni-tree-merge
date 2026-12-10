@@ -47,3 +47,13 @@ def get_pdf_to_geni_bridges(ini_path="errata.ini"):
             if tx and len(toks) >= 2:
                 bridges.append((tx, (toks[0], toks[-1])))
     return bridges
+
+def get_verified_large_gap_pairs(ini_path="errata.ini"):
+    cfg = load_errata(ini_path)
+    pairs = []
+    if "verified_large_gap_pairs" in cfg:
+        for k, v in cfg["verified_large_gap_pairs"].items():
+            a, b = k.strip().lower(), v.strip().lower()
+            if a and b:
+                pairs.append((a, b))
+    return pairs

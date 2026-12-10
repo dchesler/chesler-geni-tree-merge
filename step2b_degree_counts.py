@@ -1,5 +1,6 @@
 ﻿import argparse
 import re
+from anchor_utils import DEFAULT_MAIN_PERSON
 from collections import defaultdict, deque
 
 def parse_ged(path):
@@ -38,7 +39,7 @@ def bfs_counts(start, adj):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ged", default="merged_geni_master.ged")
-    ap.add_argument("--main-person", default="David Scott Chesler")
+    ap.add_argument("--main-person", default=DEFAULT_MAIN_PERSON)
     ap.add_argument("--out", default="degrees_of_separation.txt")
     args = ap.parse_args()
 
@@ -109,3 +110,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

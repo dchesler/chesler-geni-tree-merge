@@ -2,6 +2,7 @@
 import os
 import re
 from gedcom_io import parse_gedcom
+from anchor_utils import resolve_main_context, DEFAULT_MAIN_PERSON
 
 INPUT_DIR = r"D:\Program Files XP\Genealogy\GeniRobertDownloads.2026\ToMergeAI"
 REPORT_TXT = os.path.join(INPUT_DIR, "dual_relationships_report.txt")
@@ -47,15 +48,15 @@ def parse_steps(line):
     parts = re.split(r"\s*--\[([^\]]+)\]-->\s*", path_str)
     return [(parts[i].strip(), parts[i + 1].strip(), parts[i + 2].strip()) for i in range(0, len(parts) - 2, 2)]
 
-def orient_cycle_consistently(steps):
+def orient_cycle_consistently(steps, anchors=("rhoda corde", "david scott chesler"), father_first="armand"):
     if not steps:
         return steps
     nodes = [s[0] for s in steps]
-    for anchor in ("rhoda corde", "david scott chesler"):
+    for anchor in anchors:
         for i, nm in enumerate(nodes):
             if norm_name(nm) == anchor:
                 rotated = steps[i:] + steps[:i]
-                if len(rotated) > 1 and "armand" in norm_name(rotated[-1][0]) and rotated[-1][1] == "spouses":
+                if len(rotated) > 1 and (father_first and father_first in norm_name(rotated[-1][0])) and rotated[-1][1] == "spouses":
                     rev = []
                     for u, rel, v in reversed(rotated):
                         flip = {"father-child": "child-father", "child-father": "father-child",
@@ -65,7 +66,7 @@ def orient_cycle_consistently(steps):
                 return rotated
     return steps
 
-def parse_report_loops(report_path):
+def parse_report_loops(report_path, anchors=None, father_first=""):
     with open(report_path, "r", encoding="utf-8") as f:
         text = f.read()
     section, loops, cur = "close", [], None
@@ -83,8 +84,8 @@ def parse_report_loops(report_path):
             cur = {"category": section, "num": int(m.group(1)), "count": int(m.group(2)),
                    "summary": m.group(3), "cycle_steps": [], "stem_steps": []}
         elif cur and line.startswith("Exact cycle path:"):
-            cur["cycle_steps"] = orient_cycle_consistently(parse_steps(line))
-        elif cur and line.startswith("Connection from David:"):
+            cur["cycle_steps"] = orient_cycle_consistently(parse_steps(line), anchors or (), father_first)
+        elif cur and line.startswith("Connection from "):
             cur["stem_steps"] = parse_steps(line)
     if cur:
         loops.append(cur)
@@ -160,14 +161,18 @@ def main():
     parser = argparse.ArgumentParser(description="Render up to 3 loops (Gold, Purple, Green) with step numbers and relation labels.")
     parser.add_argument("--type", choices=["close", "true", "pedigree", "flagged", "all"], default="close")
     parser.add_argument("--loops", default="", help="Up to 3 loops, e.g. 'close:19,pedigree:5'")
-    parser.add_argument("--main-person", default="David Scott Chesler", help="Focal person for stem and cycle orientation.")
+    parser.add_argument("--main-person", default=DEFAULT_MAIN_PERSON, help="Focal person for stem and cycle orientation.")
     parser.add_argument("--out-dot", default=OUT_DOT, help="Output .dot file path.")
     parser.add_argument("--no-stem", dest="include_stem", action="store_false", help="Hide the connection path from main person.")
     parser.set_defaults(include_stem=True)
     args = parser.parse_args()
 
     req_type = "close" if args.type in ("close", "true") else args.type
-    selected = select_loops(parse_report_loops(REPORT_TXT), req_type, args.loops)
+    raw_recs = parse_gedcom(MERGED_GED)
+    ctx = resolve_main_context(raw_recs, args.main_person)
+    dyn_anchors = tuple(norm_name(x) for x in (ctx["mother_name"], ctx["main_name"]) if x)
+    f_first = norm_name(ctx["father_name"]).split()[0] if ctx["father_name"] else ""
+    selected = select_loops(parse_report_loops(REPORT_TXT, dyn_anchors, f_first), req_type, args.loops)
     if not selected:
         print("[Step 5] No matching loops found.")
         return
@@ -269,3 +274,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

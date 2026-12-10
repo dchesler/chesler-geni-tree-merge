@@ -23,3 +23,8 @@ A zero-dependency Python + Graphviz + PowerShell pipeline that merges Geni GEDCO
 ## Specifications
 See `specs/001-genealogy-loops-and-diamond/` for SpecKit feature specifications (`spec.md`), architecture (`plan.md`), and task tracking (`tasks.md`).
 
+
+---
+
+## Appendix: How the Algorithms Work (`ALGORITHMS.md`)
+For a script-by-script technical breakdown of the graph algorithms, BFS/DFS traversals, multi-pass deduplication rules, PDF coordinate/hyperlink matching, Tarjan biconnected cycle detection, and SVG Bezier arc geometry used across this pipeline, see **[`ALGORITHMS.md`](ALGORITHMS.md)**.

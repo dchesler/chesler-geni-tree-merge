@@ -1,4 +1,4 @@
-﻿import os
+import os
 import re
 from collections import defaultdict
 from gedcom_io import parse_gedcom
@@ -104,7 +104,7 @@ def main():
 
     for g in sorted(person_ranks.keys()):
         person_ranks[g] = order_rank_nodes(person_ranks[g], fams, indis)
-        print(f"  - Gen {g:+d}: {len(person_ranks[g])} people", flush=True)
+        cnt = len(person_ranks[g]); print(f"  - Gen {g:+d}: {cnt} {'person' if cnt == 1 else 'people'}", flush=True)
 
     fused_cnt, cluster_cnt = write_dot_file(
         OUTPUT_DOT, indis, fams, gen_map, person_ranks,

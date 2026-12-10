@@ -1,7 +1,21 @@
 ﻿param(
     [string]$MainPerson = "David Scott Chesler",
-    [string]$Loops = ""
+    [string]$Loops = "",
+    [switch]$Help
 )
+
+if ($Help) {
+    Write-Host @"
+ToMergeAI Pipeline Usage:
+  1. Export your own Geni profile (Forest or Ancestors GEDCOM; GEDCOM 5.5.1 is preferred over FTB/PAF).
+  2. Run Step 00 to list your oldest terminal ancestors with clickable Geni URLs:
+       python step00_find_oldest_ancestors.py --ged "inputs\your_ancestors.ged" --main-person "$MainPerson"
+  3. Open oldest_ancestors_to_download.html, export each terminal ancestor's Forest/Descendants (.ged or .pdf) into inputs\, and fill out errata.ini (see errata_template.ini).
+  4. Run the full merge, visualization, and kinship analysis pipeline:
+       .\run_all.ps1 -MainPerson "$MainPerson" [-Loops "close:5,close:23"]
+"@ -ForegroundColor Cyan
+    exit 0
+}
 
 $ErrorActionPreference = "Stop"
 Set-Location "D:\Program Files XP\Genealogy\GeniRobertDownloads.2026\ToMergeAI"
@@ -70,8 +84,9 @@ python find_diamonds.py --ged "merged_geni_master.ged"
 python draw_diamonds.py --ged "merged_geni_master.ged" --out-prefix "diamond"
 
 
-python cousin_weddings_dossier.py --ged "merged_geni_master.ged" --out "cousin_weddings_dossier.txt"
+python step5b_cousin_weddings.py --ged "merged_geni_master.ged" --out "cousin_weddings_dossier.txt"
 
 
-python degree_counts.py --ged "merged_geni_master.ged" --main-person "$MainPerson" --out "degrees_of_separation.txt"
+python step2b_degree_counts.py --ged "merged_geni_master.ged" --main-person "$MainPerson" --out "degrees_of_separation.txt"
+
 

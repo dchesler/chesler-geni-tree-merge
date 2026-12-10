@@ -36,3 +36,14 @@ def get_clean_exclusions(ini_path="errata.ini"):
         prefixes = [x.strip() for x in sec.get("exclude_name_prefixes", "").split(",") if x.strip()]
         patterns = [x.strip() for x in sec.get("exclude_notes_patterns", "").split(",") if x.strip()]
     return prefixes, patterns
+
+def get_pdf_to_geni_bridges(ini_path="errata.ini"):
+    cfg = load_errata(ini_path)
+    bridges = []
+    if "pdf_to_geni_bridges" in cfg:
+        for target_xref, pdf_name in cfg["pdf_to_geni_bridges"].items():
+            tx = target_xref.strip()
+            toks = [t for t in pdf_name.strip().lower().split() if t]
+            if tx and len(toks) >= 2:
+                bridges.append((tx, (toks[0], toks[-1])))
+    return bridges

@@ -3,6 +3,7 @@ import re
 from collections import defaultdict
 from gedcom_io import parse_gedcom, group_level1_blocks, write_gedcom
 from dedup_families import merge_indi_into, deduplicate_parallel_families
+from errata_loader import get_clean_exclusions, get_pdf_to_geni_bridges
 
 INPUT_DIR = r"D:\Program Files XP\Genealogy\GeniRobertDownloads.2026\ToMergeAI"
 MASTER_GED = os.path.join(INPUT_DIR, "merged_geni_master.ged")
@@ -291,15 +292,16 @@ def main():
                 merge_indi_into(merged, next(iter(targets)), ix)
                 merged_cnt += 1
 
-    # Bridge Helen Siskind (Shifrin PDF) <-> Helen Fuchs (@I6000000006705198495@, Klein/Fuchs Geni)
-    if "@I6000000006705198495@" in merged:
-        for ix in list(merged.keys()):
-            if ix.startswith("@I_PDF_") and ix in merged:
-                npairs, _ = parse_indi_info(merged[ix]["blocks"])
-                if ("helen", "siskind") in npairs:
-                    merge_indi_into(merged, "@I6000000006705198495@", ix)
-                    merged_cnt += 1
-                    break
+    # Apply explicit [pdf_to_geni_bridges] from errata.ini
+    for target_xref, name_pair in get_pdf_to_geni_bridges():
+        if target_xref in merged:
+            for ix in list(merged.keys()):
+                if ix.startswith("@I_PDF_") and ix in merged:
+                    npairs, _ = parse_indi_info(merged[ix]["blocks"])
+                    if name_pair in npairs:
+                        merge_indi_into(merged, target_xref, ix)
+                        merged_cnt += 1
+                        break
 
     unk_merged = merge_duplicate_unknown_spouses(merged)
     print(f"[Step 1c] Merged {merged_cnt} PDF individual(s) and {unk_merged} duplicate unknown spouse(s).", flush=True)
@@ -312,6 +314,7 @@ def main():
 
 if __name__ == "__main__":
     main()    
+
 
 
 

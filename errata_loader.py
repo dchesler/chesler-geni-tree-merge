@@ -1,8 +1,8 @@
-﻿import configparser
+import configparser
 import os
 
 def load_errata(ini_path="errata.ini"):
-    cfg = configparser.ConfigParser()
+    cfg = configparser.ConfigParser(strict=False)
     cfg.optionxform = str  # preserve case of @I_XREF@ keys
     if os.path.exists(ini_path):
         cfg.read(ini_path, encoding="utf-8-sig")
@@ -53,9 +53,11 @@ def get_verified_large_gap_pairs(ini_path="errata.ini"):
     pairs = []
     if "verified_large_gap_pairs" in cfg:
         for k, v in cfg["verified_large_gap_pairs"].items():
-            a, b = k.strip().lower(), v.strip().lower()
-            if a and b:
-                pairs.append((a, b))
+            a = k.strip().lower()
+            for sp in v.split(","):
+                b = sp.strip().lower()
+                if a and b:
+                    pairs.append((a, b))
     return pairs
 
 def get_step0_strip_rules(ini_path="errata.ini"):

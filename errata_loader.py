@@ -5,7 +5,7 @@ def load_errata(ini_path="errata.ini"):
     cfg = configparser.ConfigParser()
     cfg.optionxform = str  # preserve case of @I_XREF@ keys
     if os.path.exists(ini_path):
-        cfg.read(ini_path, encoding="utf-8")
+        cfg.read(ini_path, encoding="utf-8-sig")
     return cfg
 
 def get_custom_nicknames(ini_path="errata.ini"):
@@ -70,3 +70,4 @@ def get_step0_strip_rules(ini_path="errata.ini"):
             if toks:
                 drop_token_sets.append(toks)
     return strip_spouses_of, drop_token_sets
+

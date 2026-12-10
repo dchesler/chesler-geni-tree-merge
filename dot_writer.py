@@ -1,20 +1,16 @@
-import html
+﻿import html
+from errata_loader import get_custom_nicknames, get_highlight_ids
 from tree_layout import spouse_sort_key
 
-ANCHOR_XREF = "@I5630138687570101680@"
-FOCUS_IDS = {
-    "I5630138687570101680",
-    "I5630264564250081239",
-    "I6000000006173572630",
-    "I6000000006173572753",
-}
+EXTRA_FOCUS_IDS = get_highlight_ids()
+CUSTOM_NICKNAMES = get_custom_nicknames()
 
 def is_placeholder_name(name):
     low = name.strip().lower()
     return not low or low.startswith(("unknown", "-unknown", "wife of", "husband of", "?"))
 
 def node_colors(node_id, sex):
-    if node_id in FOCUS_IDS:
+    if node_id in EXTRA_FOCUS_IDS:
         return "#fff2b2", "#d48806"
     if sex == "F":
         return "#ffe4ec", "#d96b8a"
@@ -29,13 +25,18 @@ def sex_edge_color(sex):
         return "#5b9bd5"
     return "#777777"
 
-def format_person_label(info):
+def _display_name(info, xref=None):
+    if xref and xref in CUSTOM_NICKNAMES:
+        return CUSTOM_NICKNAMES[xref]
+    return info["name"]
+
+def format_person_label(info, xref=None):
     yr = f"({info['birt']}-{info['deat']})" if (info["birt"] or info["deat"]) else ""
-    lbl = f"{info['name']}\\n{yr}" if yr else info["name"]
+    lbl = f"{_display_name(info, xref)}\\n{yr}" if yr else info["name"]
     return lbl.replace('"', '\\"')
 
-def html_cell_text(info):
-    nm = html.escape(info["name"])
+def html_cell_text(info, xref=None):
+    nm = html.escape(_display_name(info, xref))
     yr = f"({info['birt']}-{info['deat']})" if (info["birt"] or info["deat"]) else ""
     if yr:
         return f'<FONT POINT-SIZE="9">{nm}</FONT><BR/><FONT POINT-SIZE="8" COLOR="#444444">{html.escape(yr)}</FONT>'
@@ -119,18 +120,18 @@ def write_dot_file(output_path, indis, fams, gen_map, person_ranks, child_to_par
             if indi_to_port[nid] != nid:
                 continue
             fill, bord = node_colors(nid, info["sex"])
-            out.write(f'  {nid} [label="{format_person_label(info)}", fillcolor="{fill}", color="{bord}"];\n')
+            out.write(f'  {nid} [label="{format_person_label(info, ix)}", fillcolor="{fill}", color="{bord}"];\n')
 
         for card_id, (p1, p2, fx, marr) in fused_couple_cards.items():
             id1, id2 = p1.strip("@"), p2.strip("@")
             f1, b1 = node_colors(id1, indis[p1]["sex"])
             f2, b2 = node_colors(id2, indis[p2]["sex"])
-            m_lbl = html.escape(f"m.{marr}") if marr else "♥"
+            m_lbl = html.escape(f"m.{marr}") if marr else "â™¥"
             out.write(
                 f'  {card_id} [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5">'
-                f'<TR><TD PORT="p1" BGCOLOR="{f1}" COLOR="{b1}">{html_cell_text(indis[p1])}</TD>'
+                f'<TR><TD PORT="p1" BGCOLOR="{f1}" COLOR="{b1}">{html_cell_text(indis[p1], p1)}</TD>'
                 f'<TD PORT="m" BGCOLOR="#fffbe6" COLOR="#b59a3b"><FONT POINT-SIZE="8">{m_lbl}</FONT></TD>'
-                f'<TD PORT="p2" BGCOLOR="{f2}" COLOR="{b2}">{html_cell_text(indis[p2])}</TD></TR></TABLE>>];\n'
+                f'<TD PORT="p2" BGCOLOR="{f2}" COLOR="{b2}">{html_cell_text(indis[p2], p2)}</TD></TR></TABLE>>];\n'
             )
 
         for card_id, (prim, ufams) in multi_cards.items():
@@ -142,17 +143,17 @@ def write_dot_file(output_path, indis, fams, gen_map, person_ranks, child_to_par
                 _, sp, _, marr = ufams[idx]
                 s_id = sp.strip("@")
                 s_fill, s_bord = node_colors(s_id, indis[sp]["sex"])
-                m_lbl = html.escape(f"m.{marr}") if marr else "♥"
-                cells.append(f'<TD PORT="sp{idx}" BGCOLOR="{s_fill}" COLOR="{s_bord}">{html_cell_text(indis[sp])}</TD>')
+                m_lbl = html.escape(f"m.{marr}") if marr else "â™¥"
+                cells.append(f'<TD PORT="sp{idx}" BGCOLOR="{s_fill}" COLOR="{s_bord}">{html_cell_text(indis[sp], sp)}</TD>')
                 cells.append(f'<TD PORT="m{idx}" BGCOLOR="#fffbe6" COLOR="#b59a3b"><FONT POINT-SIZE="8">{m_lbl}</FONT></TD>')
-            cells.append(f'<TD PORT="prim" BGCOLOR="{p_fill}" COLOR="{p_bord}">{html_cell_text(indis[prim])}</TD>')
+            cells.append(f'<TD PORT="prim" BGCOLOR="{p_fill}" COLOR="{p_bord}">{html_cell_text(indis[prim], prim)}</TD>')
             for idx in range(half, len(ufams)):
                 _, sp, _, marr = ufams[idx]
                 s_id = sp.strip("@")
                 s_fill, s_bord = node_colors(s_id, indis[sp]["sex"])
-                m_lbl = html.escape(f"m.{marr}") if marr else "♥"
+                m_lbl = html.escape(f"m.{marr}") if marr else "â™¥"
                 cells.append(f'<TD PORT="m{idx}" BGCOLOR="#fffbe6" COLOR="#b59a3b"><FONT POINT-SIZE="8">{m_lbl}</FONT></TD>')
-                cells.append(f'<TD PORT="sp{idx}" BGCOLOR="{s_fill}" COLOR="{s_bord}">{html_cell_text(indis[sp])}</TD>')
+                cells.append(f'<TD PORT="sp{idx}" BGCOLOR="{s_fill}" COLOR="{s_bord}">{html_cell_text(indis[sp], sp)}</TD>')
             out.write(f'  {card_id} [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR>{"".join(cells)}</TR></TABLE>>];\n')
 
         out.write("\n")
@@ -184,7 +185,7 @@ def write_dot_file(output_path, indis, fams, gen_map, person_ranks, child_to_par
                     for c in valid_chils:
                         out.write(f'  {indi_to_port[valid_wife.strip("@")]} -> {indi_to_port[c.strip("@")]} [weight=10];\n')
             else:
-                raw_marr = f"m.{marr}" if marr else "♥"
+                raw_marr = f"m.{marr}" if marr else "â™¥"
                 out.write(f'  {fam_id} [shape=oval, style=filled, label="{raw_marr}", fontsize=8, margin="0.05,0.02", fillcolor="#fffbe6", color="#b59a3b"];\n')
 
                 if valid_husb and spouse_fam_count[valid_husb] <= 6:
@@ -217,3 +218,4 @@ def write_dot_file(output_path, indis, fams, gen_map, person_ranks, child_to_par
         out.write("}\n")
 
     return len(fused_couple_cards), len(multi_cards)
+

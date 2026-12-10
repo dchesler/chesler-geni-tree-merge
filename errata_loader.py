@@ -1,0 +1,38 @@
+﻿import configparser
+import os
+
+def load_errata(ini_path="errata.ini"):
+    cfg = configparser.ConfigParser()
+    cfg.optionxform = str  # preserve case of @I_XREF@ keys
+    if os.path.exists(ini_path):
+        cfg.read(ini_path, encoding="utf-8")
+    return cfg
+
+def get_custom_nicknames(ini_path="errata.ini"):
+    cfg = load_errata(ini_path)
+    return dict(cfg["custom_nicknames"]) if "custom_nicknames" in cfg else {}
+
+def get_highlight_ids(ini_path="errata.ini"):
+    cfg = load_errata(ini_path)
+    if "highlight_focus_ids" not in cfg:
+        return set()
+    return {k.strip("@") for k in cfg["highlight_focus_ids"].keys() if k.strip()}
+
+def get_do_not_merge_pairs(ini_path="errata.ini"):
+    cfg = load_errata(ini_path)
+    pairs = set()
+    if "do_not_merge_pairs" in cfg:
+        for k, v in cfg["do_not_merge_pairs"].items():
+            a, b = k.strip(), v.strip()
+            if a and b:
+                pairs.add(frozenset((a, b)))
+    return pairs
+
+def get_clean_exclusions(ini_path="errata.ini"):
+    cfg = load_errata(ini_path)
+    prefixes, patterns = [], []
+    if "step0_clean_exclusions" in cfg:
+        sec = cfg["step0_clean_exclusions"]
+        prefixes = [x.strip() for x in sec.get("exclude_name_prefixes", "").split(",") if x.strip()]
+        patterns = [x.strip() for x in sec.get("exclude_notes_patterns", "").split(",") if x.strip()]
+    return prefixes, patterns

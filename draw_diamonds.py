@@ -1,4 +1,5 @@
-﻿import argparse
+﻿from errata_loader import get_custom_nicknames
+import argparse
 import html
 import re
 from find_diamonds import find_diamonds, parse_gedcom
@@ -151,3 +152,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

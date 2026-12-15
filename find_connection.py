@@ -185,7 +185,7 @@ def deduplicate_and_factor(raw_paths):
 
     return pref, suff, unique_xref_paths
 
-def render_connection_svg(svg_path, selected_routes, focal_paths, indis, fams, names, custom_nicks, endpoint_xrefs, focal_xref):
+def render_connection_svg(svg_path, selected_routes, focal_paths, indis, fams, names, custom_nicks, endpoint_xrefs, focal_xref, branch_order=None, p1_xref=None, p2_xref=None):
     dot_path = os.path.splitext(svg_path)[0] + ".dot"
     sub_indis, sub_fams = set(), set()
 
@@ -229,11 +229,27 @@ def render_connection_svg(svg_path, selected_routes, focal_paths, indis, fams, n
     anchor = focal_xref if (focal_xref in sub_indis) else next(iter(endpoint_xrefs), next(iter(sub_indis)))
     gen_map = compute_generations(layout_indis, layout_fams, anchor)
 
+    # Order layout_indis so Person 1's branch (and optional --branch-order keywords) are visited leftmost
+    def _branch_priority(ix):
+        nm_low = layout_indis[ix]["name"].lower()
+        if branch_order:
+            for idx_b, kw in enumerate(branch_order):
+                if kw in nm_low:
+                    return (idx_b, nm_low, ix)
+            return (len(branch_order), nm_low, ix)
+        if ix == p1_xref:
+            return (0, nm_low, ix)
+        if ix == p2_xref:
+            return (2, nm_low, ix)
+        return (1, nm_low, ix)
+
+    ordered_layout_indis = {ix: layout_indis[ix] for ix in sorted(layout_indis.keys(), key=_branch_priority)}
+
     person_ranks = defaultdict(list)
     for ix, g in gen_map.items():
         person_ranks[g].append(ix.strip("@"))
     for g in sorted(person_ranks.keys()):
-        person_ranks[g] = order_rank_nodes(person_ranks[g], layout_fams, layout_indis)
+        person_ranks[g] = order_rank_nodes(person_ranks[g], layout_fams, ordered_layout_indis)
 
     extra_gold = get_highlight_ids()
     node_layer_style = {}
@@ -268,6 +284,7 @@ def render_connection_svg(svg_path, selected_routes, focal_paths, indis, fams, n
                 out.write(f'  {nid} [label="{lbl}", fillcolor="{fill}", color="{bord}", penwidth={pw}];\n')
             if len(person_ranks[g]) > 1:
                 out.write(f"  {{ rank=same; {' '.join(person_ranks[g])} }}\n")
+                out.write(f"  {' -> '.join(person_ranks[g])} [style=invis, weight=50];\n")
             out.write("\n")
 
         # Write structural family tree edges (blue husband, pink wife, charcoal child)
@@ -342,6 +359,7 @@ def main():
     ap.add_argument("--render-svg", default="", help="Output SVG file path (e.g., connection.svg)")
     ap.add_argument("--routes", default="1,2", help="Comma-separated 1-based route numbers to highlight in --render-svg (default: '1,2')")
     ap.add_argument("--include-focal", action="store_true", help="Include --main-person shortest paths to Person 1 and Person 2 inside --render-svg")
+    ap.add_argument("--branch-order", default="", help="Comma-separated left-to-right surname/branch priority (e.g., 'Klein,Corde,Chesler,Shifrin,Feldman')")
     args = ap.parse_args()
 
     records = parse_gedcom(args.ged)
@@ -408,7 +426,7 @@ def main():
         end_i = (len(xp) - len(suff) + 1) if len(suff) >= 3 else len(xp)
         mid = xp[start_i:end_i] if end_i > start_i else xp
         label = "Bridge Segment" if (len(pref) >= 3 or len(suff) >= 3) else "Full Path"
-        print(f"\nRoute #{idx} ({total_hops} total hop{'s' if total_hops != 1 else ''}) — {label}:")
+        print(f"\nRoute #{idx} ({total_hops} total hop{'s' if total_hops != 1 else ''}) â€” {label}:")
         print("  " + format_bipartite_path(mid, fams, names, custom_nicks))
 
     if len(unique_paths) > args.limit:
@@ -419,6 +437,7 @@ def main():
         selected = [(n, unique_paths[n - 1]) for n in req_nums if 1 <= n <= len(unique_paths)]
         if not selected and unique_paths:
             selected = [(1, unique_paths[0])]
+        b_order = [b.strip().lower() for b in args.branch_order.split(",") if b.strip()]
         render_connection_svg(
             args.render_svg,
             selected,
@@ -429,6 +448,9 @@ def main():
             custom_nicks,
             {p1, p2},
             focal_xref if args.include_focal else None,
+            branch_order=b_order,
+            p1_xref=p1,
+            p2_xref=p2,
         )
 
 if __name__ == "__main__":

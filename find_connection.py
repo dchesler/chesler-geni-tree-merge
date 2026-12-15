@@ -136,7 +136,12 @@ def main():
             else:
                 print(f"  To {label} ({names[target]}): No connection found.")
 
-    paths = find_simple_paths(adj, p1, p2, max_edges=args.max_hops * 2, blocked_fams=blocked_fams)
+    filtered_adj = {
+        k: [(nxt, lbl) for nxt, lbl in edges if nxt not in blocked_fams]
+        for k, edges in adj.items()
+        if k not in blocked_fams
+    }
+    paths = find_simple_paths(filtered_adj, p1, p2, max_edges=args.max_hops * 2)
     print(f"\n=== Paths Between {names[p1]} [{p1}] and {names[p2]} [{p2}] (Found {len(paths)}) ===")
     for idx, p in enumerate(paths[:args.limit], 1):
         hops = (len(p) - 1) // 2

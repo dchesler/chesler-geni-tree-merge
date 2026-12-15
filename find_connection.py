@@ -3,16 +3,17 @@ import html
 import os
 import re
 import subprocess
-from collections import deque
+from collections import defaultdict, deque
 from gedcom_io import parse_gedcom
 from bipartite_cycles import build_bipartite_graph, find_simple_paths
 from anchor_utils import DEFAULT_MAIN_PERSON
 from errata_loader import get_custom_nicknames, get_highlight_ids
+from tree_layout import compute_generations, order_rank_nodes
 
 LAYER_STYLES = [
-    ("Gold", "#d97706", "#fef3c7"),
-    ("Purple", "#7c3aed", "#ede9fe"),
-    ("Green", "#059669", "#d1fae5"),
+    ("Gold", "#fff59d", "#d97706", "#eab308", "#92400e"),
+    ("Purple", "#f3e8ff", "#6b21a8", "#7e22ce", "#581c87"),
+    ("Green", "#dcfce7", "#166534", "#15803d", "#14532d"),
 ]
 
 def get_disp(names, xref, custom_nicks=None):
@@ -76,16 +77,27 @@ def parse_details(records):
                     if tag == "SEX":
                         sex = val
                 elif lvl == 2 and tag == "DATE":
+                    ym = re.search(r"\b(\d{4})\b", val)
+                    yr = ym.group(1) if ym else val
                     if cur == "BIRT" and not birt:
-                        birt = val
+                        birt = yr
                     elif cur == "DEAT" and not deat:
-                        deat = val
+                        deat = yr
             indis[x] = {"sex": sex, "birt": birt, "deat": deat}
         elif r["tag"] == "FAM":
             husb = next((l.split(" ", 2)[2].strip() for l in r["lines"] if l.startswith("1 HUSB @")), None)
             wife = next((l.split(" ", 2)[2].strip() for l in r["lines"] if l.startswith("1 WIFE @")), None)
             chils = [l.split(" ", 2)[2].strip() for l in r["lines"] if l.startswith("1 CHIL @")]
-            fams[x] = {"husb": husb, "wife": wife, "chil": chils}
+            marr, mode = "", None
+            for l in r["lines"]:
+                if l.startswith("1 MARR"):
+                    mode = "MARR"
+                elif l.startswith("1 "):
+                    mode = None
+                elif l.startswith("2 DATE ") and mode == "MARR" and not marr:
+                    ym = re.search(r"\b(\d{4})\b", l[7:])
+                    marr = ym.group(1) if ym else ""
+            fams[x] = {"husb": husb, "wife": wife, "chil": chils, "marr": marr}
     return indis, fams
 
 def find_marriage_fams(sp1_xrefs, sp2_xrefs, fams):
@@ -184,7 +196,7 @@ def render_connection_svg(svg_path, selected_routes, focal_paths, indis, fams, n
         for x in xrefs:
             (sub_indis if x.startswith("@I") else sub_fams).add(x)
 
-    # Include both parents of every involved FAM so family nodes render with full couple context
+    # Expand every involved FAM to include both spouses so couple context matches the full family tree
     for fx in list(sub_fams):
         f = fams.get(fx, {})
         if f.get("husb"):
@@ -192,97 +204,131 @@ def render_connection_svg(svg_path, selected_routes, focal_paths, indis, fams, n
         if f.get("wife"):
             sub_indis.add(f["wife"])
 
+    # Compute generational tiers & family-cluster horizontal ordering using tree_layout.py
+    layout_indis = {
+        ix: {
+            "name": get_disp(names, ix, custom_nicks),
+            "sex": indis.get(ix, {}).get("sex", "U"),
+            "birt": indis.get(ix, {}).get("birt", ""),
+            "deat": indis.get(ix, {}).get("deat", ""),
+        }
+        for ix in sub_indis
+    }
+    layout_fams = [
+        (
+            fx,
+            fams[fx]["husb"] if fams[fx]["husb"] in sub_indis else None,
+            fams[fx]["wife"] if fams[fx]["wife"] in sub_indis else None,
+            [c for c in fams[fx]["chil"] if c in sub_indis],
+            fams[fx].get("marr", ""),
+        )
+        for fx in sorted(sub_fams)
+        if fx in fams
+    ]
+
+    anchor = focal_xref if (focal_xref in sub_indis) else next(iter(endpoint_xrefs), next(iter(sub_indis)))
+    gen_map = compute_generations(layout_indis, layout_fams, anchor)
+
+    person_ranks = defaultdict(list)
+    for ix, g in gen_map.items():
+        person_ranks[g].append(ix.strip("@"))
+    for g in sorted(person_ranks.keys()):
+        person_ranks[g] = order_rank_nodes(person_ranks[g], layout_fams, layout_indis)
+
     extra_gold = get_highlight_ids()
-    node_layer_fill = {}
+    node_layer_style = {}
     for layer_idx, (_, xrefs) in enumerate(selected_routes):
-        _, _, fill_hex = LAYER_STYLES[layer_idx % len(LAYER_STYLES)]
+        _, fill_hex, bord_hex, _, _ = LAYER_STYLES[layer_idx % len(LAYER_STYLES)]
         for x in xrefs:
-            if x.startswith("@I") and x not in node_layer_fill:
-                node_layer_fill[x] = fill_hex
+            if x.startswith("@I") and x not in node_layer_style:
+                node_layer_style[x] = (fill_hex, bord_hex)
 
     with open(dot_path, "w", encoding="utf-8") as out:
-        out.write("digraph ConnectionSubgraph {\n")
-        out.write("  rankdir=TB;\n")
-        out.write("  splines=polyline;\n")
-        out.write("  nodesep=0.38;\n")
-        out.write("  ranksep=0.55;\n")
-        out.write('  node [fontname="Segoe UI, Arial", fontsize=10];\n')
-        out.write('  edge [fontname="Segoe UI, Arial", fontsize=8.5];\n\n')
+        out.write('digraph ConnectionExcerpt {\n')
+        out.write('  graph [rankdir=TB, splines=line, nodesep=0.75, ranksep=1.25, fontname="Segoe UI"];\n')
+        out.write('  node [shape=box, style="rounded,filled", fontname="Segoe UI", fontsize=10, margin="0.14,0.07"];\n')
+        out.write('  edge [fontname="Segoe UI", fontsize=9, penwidth=2.4, arrowsize=0.8];\n\n')
 
-        for ix in sorted(sub_indis):
-            nid = ix.strip("@")
-            info = indis.get(ix, {"sex": "U", "birt": "", "deat": ""})
-            nm = html.escape(get_disp(names, ix, custom_nicks))
-            yrs = ""
-            if info["birt"] or info["deat"]:
-                yrs = f"<BR/><FONT POINT-SIZE='8' COLOR='#475569'>{html.escape(info['birt'])} – {html.escape(info['deat'])}</FONT>"
-            sex = info["sex"]
-            base_fill = "#e0f2fe" if sex == "M" else ("#fce7f3" if sex == "F" else "#f1f5f9")
-            border_col = "#0284c7" if sex == "M" else ("#db2777" if sex == "F" else "#64748b")
-            penwidth = "1.4"
-            if ix in endpoint_xrefs or ix == focal_xref or nid in extra_gold:
-                base_fill = "#fef08a"
-                border_col = "#b45309"
-                penwidth = "2.6"
-            elif ix in node_layer_fill:
-                base_fill = node_layer_fill[ix]
-                penwidth = "2.0"
-            out.write(f'  {nid} [shape=box, style="rounded,filled", fillcolor="{base_fill}", color="{border_col}", penwidth={penwidth}, label=<{nm}{yrs}>];\n')
+        # Write INDI nodes grouped by generational rank (family-tree excerpt layout)
+        for g in sorted(person_ranks.keys()):
+            out.write(f"  // Generation {g:+d}\n")
+            for nid in person_ranks[g]:
+                ix = f"@{nid}@"
+                info = layout_indis[ix]
+                yr = f"\\n({info['birt']}-{info['deat']})" if (info["birt"] or info["deat"]) else ""
+                lbl = f"{info['name']}{yr}".replace('"', '\\"')
+                if ix in endpoint_xrefs or ix == focal_xref or nid in extra_gold:
+                    fill, bord, pw = "#fef08a", "#ca8a04", "3.0"
+                elif ix in node_layer_style:
+                    fill, bord = node_layer_style[ix]
+                    pw = "3.0"
+                else:
+                    fill = "#ffe4ec" if info["sex"] == "F" else ("#dceeff" if info["sex"] == "M" else "#f2f2f2")
+                    bord, pw = "#888888", "1.4"
+                out.write(f'  {nid} [label="{lbl}", fillcolor="{fill}", color="{bord}", penwidth={pw}];\n')
+            if len(person_ranks[g]) > 1:
+                out.write(f"  {{ rank=same; {' '.join(person_ranks[g])} }}\n")
+            out.write("\n")
+
+        # Write structural family tree edges (blue husband, pink wife, charcoal child)
+        for fx, h, w, chils, marr in layout_fams:
+            fid = fx.strip("@")
+            m_lbl = f"m. {marr}" if marr else "married"
+            out.write(f'  {fid} [shape=oval, style=filled, label="{m_lbl}", fontsize=8, margin="0.06,0.03", fillcolor="#fffbe6", color="#b59a3b", penwidth=2.0];\n')
+            if h:
+                out.write(f'  {h.strip("@")} -> {fid} [dir=none, color="#1d4ed8", penwidth=2.6, weight=10];\n')
+            if w:
+                out.write(f'  {w.strip("@")} -> {fid} [dir=none, color="#be185d", penwidth=2.6, weight=10];\n')
+            for c in chils:
+                out.write(f'  {fid} -> {c.strip("@")} [color="#1f2937", penwidth=2.4, weight=10];\n')
 
         out.write("\n")
-        for fx in sorted(sub_fams):
-            fid = fx.strip("@")
-            out.write(f'  {fid} [shape=oval, width=0.28, height=0.20, label="", style=filled, fillcolor="#fef9c3", color="#a16207"];\n')
-            f = fams.get(fx, {})
-            if f.get("husb") in sub_indis:
-                out.write(f'  {f["husb"].strip("@")} -> {fid} [color="#2563eb", arrowhead=none, penwidth=1.2];\n')
-            if f.get("wife") in sub_indis:
-                out.write(f'  {f["wife"].strip("@")} -> {fid} [color="#db2777", arrowhead=none, penwidth=1.2];\n')
-            for ch in f.get("chil", ()):
-                if ch in sub_indis:
-                    out.write(f'  {fid} -> {ch.strip("@")} [color="#334155", penwidth=1.2];\n')
-
-        # Draw optional focal-person context paths in slate dashed lines
+        # Draw optional focal-person context paths using curved sibling/spouse ports
         for f_idx, xrefs in enumerate(focal_paths):
             for step_i in range(0, len(xrefs) - 2, 2):
                 u, fam, v = xrefs[step_i], xrefs[step_i + 1], xrefs[step_i + 2]
                 rel = step_relation(u, fam, v, fams)
                 uid, vid = u.strip("@"), v.strip("@")
-                if rel in ("siblings", "spouses"):
-                    eid = f'{"sib" if rel == "siblings" else "sp"}_focal_{f_idx}_{step_i}'
-                    out.write(f'  {uid} -> {vid} [id="{eid}", constraint=false, style=dashed, color="#64748b", penwidth=1.6, label=" {rel}"];\n')
+                if rel == "siblings":
+                    out.write(f'  {uid}:n -> {vid}:n [id="sib_focal_{f_idx}_{step_i}", dir=forward, color="#d97706", fontcolor="#b45309", penwidth=2.8, style=dashed, constraint=false, xlabel=" {rel}"];\n')
+                elif rel == "spouses":
+                    out.write(f'  {uid}:s -> {vid}:s [id="sp_focal_{f_idx}_{step_i}", dir=forward, color="#d97706", fontcolor="#b45309", penwidth=2.8, style=dashed, constraint=false, xlabel=" {rel}"];\n')
+                elif rel in ("father-child", "mother-child"):
+                    out.write(f'  {uid}:s -> {vid}:n [dir=forward, color="#d97706", fontcolor="#b45309", penwidth=2.8, style=dashed, constraint=false, xlabel=" {rel}"];\n')
                 else:
-                    out.write(f'  {uid} -> {vid} [constraint=false, style=dashed, color="#64748b", penwidth=1.6];\n')
+                    out.write(f'  {uid}:n -> {vid}:s [dir=forward, color="#d97706", fontcolor="#b45309", penwidth=2.8, style=dashed, constraint=false, xlabel=" {rel}"];\n')
 
-        # Draw selected route overlays in Gold / Purple / Green with numbered step badges
-        sib_ports = [("nw", "ne"), ("n", "n"), ("ne", "nw")]
-        sp_ports = [("sw", "se"), ("s", "s"), ("se", "sw")]
+        out.write("\n")
+        # Draw selected route overlays using the exact step5_highlight_loops.py curved-arc port convention
+        sp_ports = [":sw", ":s", ":se"]
+        sib_ports = [":nw", ":n", ":ne"]
+        pc_ports = [(":sw", ":nw"), (":s", ":n"), (":se", ":ne")]
         for layer_idx, (r_num, xrefs) in enumerate(selected_routes):
-            cname, stroke, _ = LAYER_STYLES[layer_idx % len(LAYER_STYLES)]
+            _, _, _, edge_col, font_col = LAYER_STYLES[layer_idx % len(LAYER_STYLES)]
+            sp_p, sib_p = sp_ports[layer_idx % 3], sib_ports[layer_idx % 3]
+            p_bot, p_top = pc_ports[layer_idx % 3]
             step_num = 0
             for step_i in range(0, len(xrefs) - 2, 2):
                 step_num += 1
                 u, fam, v = xrefs[step_i], xrefs[step_i + 1], xrefs[step_i + 2]
                 rel = step_relation(u, fam, v, fams)
                 uid, vid = u.strip("@"), v.strip("@")
-                lbl = f" R{r_num}.#{step_num}"
+                lbl = f" R{r_num}.#{step_num}: {rel}"
                 if rel == "siblings":
-                    p_a, p_b = sib_ports[layer_idx % 3]
-                    eid = f"sib_L{layer_idx}_{step_num}"
-                    out.write(f'  {uid}:{p_a} -> {vid}:{p_b} [id="{eid}", constraint=false, color="{stroke}", fontcolor="{stroke}", penwidth=2.3, label="{lbl} (sib)"];\n')
+                    out.write(f'  {uid}{sib_p} -> {vid}{sib_p} [id="sib_{layer_idx}_{step_num}", dir=forward, color="{edge_col}", fontcolor="{font_col}", penwidth=3.0, style=bold, constraint=false, xlabel="{lbl}"];\n')
                 elif rel == "spouses":
-                    p_a, p_b = sp_ports[layer_idx % 3]
-                    eid = f"sp_L{layer_idx}_{step_num}"
-                    out.write(f'  {uid}:{p_a} -> {vid}:{p_b} [id="{eid}", constraint=false, color="{stroke}", fontcolor="{stroke}", penwidth=2.3, label="{lbl} (m.)"];\n')
+                    out.write(f'  {uid}{sp_p} -> {vid}{sp_p} [id="sp_{layer_idx}_{step_num}", dir=forward, color="{edge_col}", fontcolor="{font_col}", penwidth=3.0, style=bold, constraint=false, xlabel="{lbl}"];\n')
+                elif rel in ("father-child", "mother-child"):
+                    out.write(f'  {uid}{p_bot} -> {vid}{p_top} [dir=forward, color="{edge_col}", fontcolor="{font_col}", penwidth=3.0, style=bold, constraint=false, xlabel="{lbl}"];\n')
                 else:
-                    out.write(f'  {uid} -> {vid} [constraint=false, color="{stroke}", fontcolor="{stroke}", penwidth=2.3, label="{lbl}"];\n')
+                    out.write(f'  {uid}{p_top} -> {vid}{p_bot} [dir=forward, color="{edge_col}", fontcolor="{font_col}", penwidth=3.0, style=bold, constraint=false, xlabel="{lbl}"];\n')
 
         out.write("}\n")
 
     subprocess.run(["dot", "-Tsvg", dot_path, "-o", svg_path], check=True)
     if os.path.exists("curve_svg_arcs.py"):
         subprocess.run(["python", "curve_svg_arcs.py", svg_path], check=True)
-    print(f"\n[SVG] Rendered {dot_path} and {svg_path} ({len(selected_routes)} highlighted route layer(s)).")
+    print(f"\n[SVG] Rendered generational excerpt {dot_path} -> {svg_path} ({len(selected_routes)} highlighted route layer(s)).")
 
 def main():
     ap = argparse.ArgumentParser(description="Find deduplicated simple kinship paths between two people, with optional marriage exclusions and SVG rendering.")

@@ -83,10 +83,10 @@ def step_relation(u, fam_xref, v, fams):
         return "mother-child"
     return "related"
 
-def format_bipartite_path(path, fams, names):
-    parts = [f"{get_disp(names, path[0])} [{path[0]}]"]
-    for i in range(0, len(path) - 2, 2):
-        u, fam, v = path[i], path[i + 1], path[i + 2]
+def format_bipartite_path(xrefs, fams, names):
+    parts = [f"{get_disp(names, xrefs[0])} [{xrefs[0]}]"]
+    for i in range(0, len(xrefs) - 2, 2):
+        u, fam, v = xrefs[i], xrefs[i + 1], xrefs[i + 2]
         rel = step_relation(u, fam, v, fams)
         parts.append(f"--[{rel}]--> {get_disp(names, v)} [{v}]")
     return " ".join(parts)
@@ -98,7 +98,8 @@ def shortest_connection(adj, start, goal):
     seen = {start}
     while q:
         cur, path = q.popleft()
-        for nxt in adj.get(cur, ()):
+        for item in adj.get(cur, ()):
+            nxt = item[0] if isinstance(item, tuple) else item
             if nxt in seen:
                 continue
             new_path = path + [nxt]
@@ -108,19 +109,54 @@ def shortest_connection(adj, start, goal):
             q.append((nxt, new_path))
     return None
 
+def deduplicate_and_factor(raw_paths):
+    fam_seen = set()
+    unique_xref_paths = []
+    for p in raw_paths:
+        xrefs = [(n[0] if isinstance(n, tuple) else n) for n in p]
+        fam_sig = tuple(x for x in xrefs if x.startswith("@F"))
+        if fam_sig not in fam_seen:
+            fam_seen.add(fam_sig)
+            unique_xref_paths.append(xrefs)
+
+    if len(unique_xref_paths) <= 1:
+        return [], [], unique_xref_paths
+
+    # Common prefix (ending on an @I...@ node)
+    pref = list(unique_xref_paths[0])
+    for xp in unique_xref_paths[1:]:
+        i = 0
+        while i < len(pref) and i < len(xp) and pref[i] == xp[i]:
+            i += 1
+        pref = pref[:i]
+    if pref and pref[-1].startswith("@F"):
+        pref = pref[:-1]
+
+    # Common suffix (starting on an @I...@ node)
+    suff = list(unique_xref_paths[0])
+    for xp in unique_xref_paths[1:]:
+        i = 1
+        while i <= len(suff) and i <= len(xp) and suff[-i] == xp[-i]:
+            i += 1
+        suff = suff[len(suff) - i + 1:] if i > 1 else []
+    if suff and suff[0].startswith("@F"):
+        suff = suff[1:]
+
+    return pref, suff, unique_xref_paths
+
 def main():
-    ap = argparse.ArgumentParser(description="Find all simple kinship paths between two people, with optional main-person context and marriage exclusions.")
+    ap = argparse.ArgumentParser(description="Find deduplicated simple kinship paths between two people, with optional main-person context and marriage exclusions.")
     ap.add_argument("--ged", default="merged_geni_master.ged", help="Input GEDCOM file")
     ap.add_argument("--person1", required=True, help="First person (name or @I...@ XREF)")
     ap.add_argument("--person2", required=True, help="Second person (name or @I...@ XREF)")
     ap.add_argument("--main-person", default=DEFAULT_MAIN_PERSON, help="Optional focal person to show shortest connections to Person 1 and Person 2 (pass '' to skip)")
     ap.add_argument("--exclude-marriage", action="append", default=[], help="Exclude marriage between two spouses, formatted 'Spouse A, Spouse B' (repeatable)")
     ap.add_argument("--max-hops", type=int, default=16, help="Maximum person-to-person hops to search (default: 16)")
-    ap.add_argument("--limit", type=int, default=25, help="Maximum number of paths to print (default: 25)")
+    ap.add_argument("--limit", type=int, default=15, help="Maximum number of distinct routes to print (default: 15)")
     args = ap.parse_args()
 
     records = parse_gedcom(args.ged)
-    adj, names = build_bipartite_graph(records)
+    names, adj = build_bipartite_graph(records)
     fams = parse_fams(records)
 
     p1_list = resolve_person(args.person1, records, names)
@@ -158,18 +194,32 @@ def main():
                 print(f"  To {label} ({get_disp(names, target)}): No connection found.")
 
     filtered_adj = {
-        k: [nxt for nxt in edges if nxt not in blocked_fams]
+        k: [e for e in edges if (e[0] if isinstance(e, tuple) else e) not in blocked_fams]
         for k, edges in adj.items()
         if k not in blocked_fams
     }
-    paths = find_simple_paths(filtered_adj, p1, p2, max_edges=args.max_hops * 2)
-    print(f"\n=== Paths Between {get_disp(names, p1)} [{p1}] and {get_disp(names, p2)} [{p2}] (Found {len(paths)}) ===")
-    for idx, p in enumerate(paths[:args.limit], 1):
-        hops = (len(p) - 1) // 2
-        print(f"\nPath #{idx} ({hops} hop{'s' if hops != 1 else ''}):")
-        print("  " + format_bipartite_path(p, fams, names))
-    if len(paths) > args.limit:
-        print(f"\n... truncated ({len(paths) - args.limit} more path(s); increase --limit to view all).")
+    raw_paths = find_simple_paths(filtered_adj, p1, p2, max_edges=args.max_hops * 2)
+    pref, suff, unique_paths = deduplicate_and_factor(raw_paths)
+
+    print(f"\n=== Distinct Routes Between {get_disp(names, p1)} [{p1}] and {get_disp(names, p2)} [{p2}] ({len(unique_paths)} unique route(s) from {len(raw_paths)} raw paths) ===")
+    if len(pref) >= 3:
+        print(f"\nShared Prefix Stem ({(len(pref)-1)//2} hops):")
+        print("  " + format_bipartite_path(pref, fams, names))
+    if len(suff) >= 3:
+        print(f"\nShared Suffix Stem ({(len(suff)-1)//2} hops):")
+        print("  " + format_bipartite_path(suff, fams, names))
+
+    for idx, xp in enumerate(unique_paths[:args.limit], 1):
+        total_hops = (len(xp) - 1) // 2
+        start_i = max(0, len(pref) - 1) if len(pref) >= 3 else 0
+        end_i = (len(xp) - len(suff) + 1) if len(suff) >= 3 else len(xp)
+        mid = xp[start_i:end_i] if end_i > start_i else xp
+        label = "Bridge Segment" if (len(pref) >= 3 or len(suff) >= 3) else "Full Path"
+        print(f"\nRoute #{idx} ({total_hops} total hop{'s' if total_hops != 1 else ''}) — {label}:")
+        print("  " + format_bipartite_path(mid, fams, names))
+
+    if len(unique_paths) > args.limit:
+        print(f"\n... truncated ({len(unique_paths) - args.limit} more route(s); increase --limit to view all).")
 
 if __name__ == "__main__":
     main()

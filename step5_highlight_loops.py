@@ -8,41 +8,60 @@ from anchor_utils import resolve_main_context, DEFAULT_MAIN_PERSON
 from errata_loader import get_custom_nicknames, get_highlight_ids
 from tree_layout import compute_generations, order_rank_nodes
 from svg_to_16color_png import svg_to_16color_png
+from route_diagram_utils import ROUTE_PALETTE, append_legend_svg
 
 MERGED_GED = "merged_geni_master.ged"
 REPORT_TXT = "dual_relationships_report.txt"
-
-# 6 high-contrast colors (excluding black, red, and blue)
-ROUTE_PALETTE = [
-    ("Gold", "#eab308", "#854d0e"),
-    ("Purple", "#7e22ce", "#581c87"),
-    ("Green", "#16a34a", "#14532d"),
-    ("Orange", "#ea580c", "#7c2d12"),
-    ("Cyan", "#0891b2", "#164e63"),
-    ("Magenta", "#c026d3", "#701a75"),
-]
 
 def norm_name(s):
     s = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", s or "")
     s = s.replace("/", " ").lower()
     return " ".join(re.sub(r"[^a-z0-9]+", " ", s).split())
 
-def parse_steps(line):
-    # Splits on --[rel]--> so names with hyphens or [nicknames] parse cleanly
-    chunks = re.split(r"\s+--\[([^\]]+)\]-->\s+", line.strip())
-    steps = []
+def parse_name_rel_chain(line):
+    chunks = re.split(r"\s+-+\[([^\]]+)\]-+>\s+", line.strip())
+    items = []
     for i in range(0, len(chunks), 2):
-        m = re.search(r"^(.*?)\s+\[(@I[^@]+@)\]\s*$", chunks[i].strip())
-        if not m:
+        nm = chunks[i].strip()
+        if not nm:
             return []
         rel = chunks[i + 1].strip() if (i + 1) < len(chunks) else ""
-        steps.append((m.group(1).strip(), m.group(2).strip(), rel))
-    return steps
+        items.append((nm, rel))
+    return items
+
+def resolve_chain_to_xrefs(items, name_to_xrefs, adj_pairs):
+    """Resolves a list of (display_name, rel) pairs to exact @I...@ XREFs using GEDCOM adjacency."""
+    if not items:
+        return []
+    cand_lists = []
+    for nm, _ in items:
+        cands = name_to_xrefs.get(nm.lower()) or name_to_xrefs.get(norm_name(nm)) or []
+        if not cands:
+            return []
+        cand_lists.append(cands)
+
+    # Backtracking search over candidate XREFs constrained by actual GEDCOM edges
+    n = len(items)
+    chosen = [None] * n
+
+    def dfs(idx):
+        if idx == n:
+            return True
+        for x in cand_lists[idx]:
+            if idx > 0 and (chosen[idx - 1], x) not in adj_pairs:
+                continue
+            chosen[idx] = x
+            if dfs(idx + 1):
+                return True
+        return False
+
+    if not dfs(0):
+        chosen = [c[0] for c in cand_lists]
+    return [(items[i][0], chosen[i], items[i][1]) for i in range(n)]
 
 def orient_cycle_consistently(steps, anchors=(), father_first=""):
     if len(steps) < 2:
         return steps
-    # Drop closing duplicate if present
     nodes = [(nm, ix) for nm, ix, _ in steps]
     rels = [rel for _, _, rel in steps[:-1]]
     if len(nodes) > 1 and nodes[0][1] == nodes[-1][1]:
@@ -64,7 +83,6 @@ def orient_cycle_consistently(steps, anchors=(), father_first=""):
     rotated_nodes = nodes[start_idx:] + nodes[:start_idx]
     rotated_rels = rels[start_idx:] + rels[:start_idx]
 
-    # Prefer walking through mother first and returning via father if present
     if father_first and len(rotated_nodes) > 1 and father_first in norm_name(rotated_nodes[1][0]):
         rev_nodes = [rotated_nodes[0]] + list(reversed(rotated_nodes[1:]))
         inv_map = {
@@ -81,7 +99,7 @@ def orient_cycle_consistently(steps, anchors=(), father_first=""):
     out.append((rotated_nodes[0][0], rotated_nodes[0][1], ""))
     return out
 
-def parse_report_loops(report_path, anchors=(), father_first=""):
+def parse_report_loops(report_path, name_to_xrefs, adj_pairs, anchors=(), father_first=""):
     loops = []
     if not os.path.exists(report_path):
         return loops
@@ -89,22 +107,23 @@ def parse_report_loops(report_path, anchors=(), father_first=""):
     with open(report_path, encoding="utf-8", errors="replace") as fh:
         for raw in fh:
             line = raw.strip()
-            m = re.match(r"^Loop #(\d+)\b(?:.*?\((\d+))?", line)
+            m = re.match(r"^Loop #(\d+)\s*\((\d+)\s*people[^)]*\):\s*(.*)$", line)
             if m:
                 if cur and cur.get("steps"):
                     loops.append(cur)
-                cur = {"id": int(m.group(1)), "len": int(m.group(2)) if m.group(2) else len(cur["steps"]), "summary": "", "steps": [], "stem": []}
-            elif cur and line.startswith("Summary:"):
-                cur["summary"] = line[8:].strip()
+                cur = {"id": int(m.group(1)), "len": int(m.group(2)), "summary": m.group(3).strip(), "steps": [], "stem": []}
             elif cur and line.startswith("Connection from "):
-                cur["stem"] = parse_steps(line.split(":", 1)[1].strip())
-            elif cur and "-[" in line and "[@I" in line and not cur["steps"]:
-                cur["steps"] = orient_cycle_consistently(parse_steps(line), anchors, father_first)
+                chain = parse_name_rel_chain(line.split(":", 1)[1].strip())
+                cur["stem"] = resolve_chain_to_xrefs(chain, name_to_xrefs, adj_pairs)
+            elif cur and line.startswith("Exact cycle path:"):
+                chain = parse_name_rel_chain(line.split(":", 1)[1].strip())
+                resolved = resolve_chain_to_xrefs(chain, name_to_xrefs, adj_pairs)
+                cur["steps"] = orient_cycle_consistently(resolved, anchors, father_first)
     if cur and cur.get("steps"):
         loops.append(cur)
     return loops
 
-def select_loops(all_loops, spec):
+def select_loops(all_loops, spec, father_xref=None, mother_xref=None):
     spec = (spec or "").strip()
     if ":" in spec:
         mode, val = spec.split(":", 1)
@@ -115,8 +134,13 @@ def select_loops(all_loops, spec):
             return [by_id[i] for i in ids if i in by_id]
         elif mode in ("rhoda_armand", "parents", "top"):
             cnt = int(val.strip()) if val.strip().isdigit() else 6
-            # Prefer loops whose stem connects directly to the parents (shortest stem)
-            ranked = sorted(all_loops, key=lambda lp: (len(lp["stem"]) if lp["stem"] else 99, lp["len"], lp["id"]))
+            parent_set = {x for x in (father_xref, mother_xref) if x}
+            parent_loops = [
+                lp for lp in all_loops
+                if parent_set and parent_set.issubset({ix for _, ix, _ in lp["steps"]})
+            ]
+            pool = parent_loops if parent_loops else all_loops
+            ranked = sorted(pool, key=lambda lp: (lp["len"], lp["id"]))
             return ranked[:cnt]
     ids = [int(x.strip()) for x in spec.split(",") if x.strip().isdigit()]
     if ids:
@@ -125,13 +149,8 @@ def select_loops(all_loops, spec):
     return all_loops[:6]
 
 def assign_branch_labels_and_colors(selected_loops):
-    """
-    Order shortest-first, assign 1, 2, 3... when diverging early (<=3 shared prefix steps),
-    and group as 4a, 4b... when sharing >=4 prefix steps before branching further out.
-    """
     ordered = sorted(selected_loops, key=lambda lp: (lp["len"], lp["id"]))
-    groups = []  # list of dict: {"main_num": int, "prefix": list_of_xrefs, "members": [lp, ...]}
-
+    groups = []
     for lp in ordered:
         xrefs = [ix for _, ix, _ in lp["steps"]]
         placed = False
@@ -140,7 +159,6 @@ def assign_branch_labels_and_colors(selected_loops):
             shared = 0
             while shared < len(ref) and shared < len(xrefs) and ref[shared] == xrefs[shared]:
                 shared += 1
-            # Diverges far out if they share >= 4 nodes along the trunk
             if shared >= 4:
                 grp["members"].append(lp)
                 placed = True
@@ -159,35 +177,6 @@ def assign_branch_labels_and_colors(selected_loops):
             labeled.append((code, cname, stroke, font_col, lp))
     return labeled
 
-def append_legend_svg(src_svg, dst_svg, legend_entries):
-    svg = open(src_svg, encoding="utf-8").read()
-    svg = re.sub(r'<g id="route_legend"[\s\S]*?</g>\s*</svg>', '</svg>', svg)
-    vb = re.search(r'viewBox="([0-9.\-]+)\s+([0-9.\-]+)\s+([0-9.\-]+)\s+([0-9.\-]+)"', svg)
-    if vb:
-        x0, y0, w, h = map(float, vb.groups())
-        pad_h = 56.0 + len(legend_entries) * 22.0
-        new_h = h + pad_h
-        svg = svg.replace(vb.group(0), f'viewBox="{x0} {y0} {w} {new_h}"')
-        svg = re.sub(r'height="[0-9.]+pt"', f'height="{new_h}pt"', svg, count=1)
-
-        ly = y0 + h + 16
-        lx = x0 + 24
-        box_w = min(w - 48, 1250)
-        box_h = 38 + len(legend_entries) * 22
-        rows = [
-            f'<g id="route_legend" transform="translate({lx}, {ly})">',
-            f'  <rect x="0" y="0" width="{box_w}" height="{box_h}" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6"/>',
-            '  <text x="18" y="26" font-family="Segoe UI, Arial" font-size="15" font-weight="bold" fill="#0f172a">Legend: Highlighted Pedigree Loops (Trunk &amp; Branch Deduplicated)</text>'
-        ]
-        for idx, (col, txt) in enumerate(legend_entries):
-            ry = 50 + idx * 22
-            esc_txt = txt.replace("&", "&amp;").replace("->", "&#8594;")
-            rows.append(f'  <line x1="18" y1="{ry - 5}" x2="54" y2="{ry - 5}" stroke="{col}" stroke-width="4.2"/>')
-            rows.append(f'  <text x="66" y="{ry}" font-family="Segoe UI, Arial" font-size="13.5" fill="#0f172a">{esc_txt}</text>')
-        rows.append('</g>\n</svg>')
-        svg = svg.replace('</svg>', '\n'.join(rows))
-    open(dst_svg, "w", encoding="utf-8").write(svg)
-
 def main():
     ap = argparse.ArgumentParser(description="Render color-coded trunk-and-branch pedigree loops into DOT/SVG/PNG.")
     ap.add_argument("--main-person", default=DEFAULT_MAIN_PERSON)
@@ -204,24 +193,20 @@ def main():
     custom_nicks = get_custom_nicknames()
     extra_gold = get_highlight_ids()
 
-    dyn_anchors = tuple(norm_name(x) for x in (ctx["mother_name"], ctx["main_name"]) if x)
-    f_first = norm_name(ctx["father_name"]).split()[0] if ctx["father_name"] else ""
-    all_loops = parse_report_loops(REPORT_TXT, dyn_anchors, f_first)
-    selected = select_loops(all_loops, args.loops)
-    if not selected:
-        raise SystemExit(f"No loops matched --loops '{args.loops}' in {REPORT_TXT}.")
-
-    labeled_loops = assign_branch_labels_and_colors(selected)
-
     indis, fams = {}, {}
+    name_to_xrefs = defaultdict(list)
     for r in raw_recs:
         x = r["xref"]
         if not x:
             continue
         if r["tag"] == "INDI":
-            nm = next((l[7:].replace("/", "").strip() for l in r["lines"] if l.startswith("1 NAME ")), x)
-            if x in custom_nicks:
-                nm = custom_nicks[x]
+            raw_nm = next((l[7:].replace("/", "").strip() for l in r["lines"] if l.startswith("1 NAME ")), x)
+            disp_nm = custom_nicks.get(x, raw_nm)
+            name_to_xrefs[raw_nm.lower()].append(x)
+            name_to_xrefs[norm_name(raw_nm)].append(x)
+            if disp_nm != raw_nm:
+                name_to_xrefs[disp_nm.lower()].append(x)
+                name_to_xrefs[norm_name(disp_nm)].append(x)
             sex = next((l.split(" ")[2].strip() for l in r["lines"] if l.startswith("1 SEX ")), "U")
             birt, deat, cur = "", "", None
             for l in r["lines"]:
@@ -236,7 +221,7 @@ def main():
                         birt = yr
                     elif cur == "DEAT" and not deat:
                         deat = yr
-            indis[x] = {"name": nm, "sex": sex, "birt": birt, "deat": deat}
+            indis[x] = {"name": disp_nm, "sex": sex, "birt": birt, "deat": deat}
         elif r["tag"] == "FAM":
             husb = next((l.split(" ", 2)[2].strip() for l in r["lines"] if l.startswith("1 HUSB @")), None)
             wife = next((l.split(" ", 2)[2].strip() for l in r["lines"] if l.startswith("1 WIFE @")), None)
@@ -251,6 +236,23 @@ def main():
                     ym = re.search(r"\b(\d{4})\b", l[7:])
                     marr = ym.group(1) if ym else ""
             fams[x] = {"husb": husb, "wife": wife, "chil": chils, "marr": marr}
+
+    adj_pairs = set()
+    for f in fams.values():
+        members = [m for m in ([f["husb"], f["wife"]] + f["chil"]) if m]
+        for u in members:
+            for v in members:
+                if u != v:
+                    adj_pairs.add((u, v))
+
+    dyn_anchors = tuple(norm_name(x) for x in (ctx["mother_name"], ctx["main_name"]) if x)
+    f_first = norm_name(ctx["father_name"]).split()[0] if ctx["father_name"] else ""
+    all_loops = parse_report_loops(REPORT_TXT, name_to_xrefs, adj_pairs, dyn_anchors, f_first)
+    selected = select_loops(all_loops, args.loops, ctx["father_xref"], ctx["mother_xref"])
+    if not selected:
+        raise SystemExit(f"No loops matched --loops '{args.loops}' in {REPORT_TXT} (parsed {len(all_loops)} total loops).")
+
+    labeled_loops = assign_branch_labels_and_colors(selected)
 
     sub_indis = set()
     node_border = {}
@@ -332,7 +334,7 @@ def main():
             sp_p = sp_ports[idx_l % 3]
             p_bot, p_top = pc_ports[idx_l % 3]
             steps = lp["steps"]
-            summary_txt = lp["summary"] or f"Loop #{lp['id']} ({lp['len']} steps)"
+            summary_txt = lp["summary"][:115] + ("..." if len(lp["summary"]) > 115 else "")
             legend_entries.append((stroke, f"{code} ({cname}, Loop #{lp['id']}): {summary_txt}"))
 
             for i in range(len(steps) - 1):
@@ -340,7 +342,6 @@ def main():
                 _, v, _ = steps[i + 1]
                 if u not in sub_indis or v not in sub_indis:
                     continue
-                # Trunk-and-branch deduplication: draw shared segments only once
                 if (u, v) in seen_edges:
                     continue
                 seen_edges.add((u, v))
@@ -364,7 +365,7 @@ def main():
     print(f"[Step 5] Rendered {args.out_dot} -> {svg_path} ({len(labeled_loops)} loop(s)).", flush=True)
 
     if args.legend:
-        append_legend_svg(svg_path, svg_path, legend_entries)
+        append_legend_svg(svg_path, svg_path, legend_entries, title="Legend: Highlighted Pedigree Loops (Trunk & Branch Deduplicated)")
         print(f"[Step 5] Appended {len(legend_entries)}-entry legend to {svg_path}.", flush=True)
 
     if args.png:

@@ -1,13 +1,11 @@
-import io
 import os
-import shutil
+import re
 import subprocess
 import sys
 import tempfile
-from PIL import Image
+from PIL import Image, ImageChops
 
 def svg_to_16color_png(svg_path, png_path, width_px=1800, colors=16):
-    # Render SVG to high-res RGBA PNG via Edge/Chrome headless (built into Windows) or cairosvg
     browser = next(
         (p for p in [
             r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
@@ -20,8 +18,6 @@ def svg_to_16color_png(svg_path, png_path, width_px=1800, colors=16):
     tmp_png = tempfile.mktemp(suffix=".png")
     try:
         if browser:
-            # Read SVG aspect ratio from viewBox to size headless viewport cleanly
-            import re
             svg_txt = open(svg_path, encoding="utf-8").read()
             vb = re.search(r'viewBox="([0-9.\-]+)\s+([0-9.\-]+)\s+([0-9.\-]+)\s+([0-9.\-]+)"', svg_txt)
             if vb:
@@ -35,7 +31,8 @@ def svg_to_16color_png(svg_path, png_path, width_px=1800, colors=16):
                 [
                     browser,
                     "--headless",
-                    "--disable-gpu", "--hide-scrollbars", "--hide-scrollbars",
+                    "--disable-gpu",
+                    "--hide-scrollbars",
                     f"--window-size={width_px},{height_px}",
                     f"--screenshot={tmp_png}",
                     abs_svg,
@@ -45,9 +42,7 @@ def svg_to_16color_png(svg_path, png_path, width_px=1800, colors=16):
                 stderr=subprocess.DEVNULL,
             )
             im = Image.open(tmp_png).convert("RGB")
-            # Auto-crop excess white margin around the diagram
             bg = Image.new("RGB", im.size, (255, 255, 255))
-                        from PIL import ImageChops
             bbox = ImageChops.difference(im, bg).getbbox()
             if bbox:
                 pad = 16
@@ -57,12 +52,10 @@ def svg_to_16color_png(svg_path, png_path, width_px=1800, colors=16):
                 y1 = min(im.height, bbox[3] + pad)
                 im = im.crop((x0, y0, x1, y1))
         else:
-            # Fallback to Graphviz dot -Tpng if Edge/Chrome is unavailable
             dot_path = os.path.splitext(svg_path)[0] + ".dot"
-            subprocess.run(["dot", "-Tpng", f"-Gdpi=150", dot_path, "-o", tmp_png], check=True)
+            subprocess.run(["dot", "-Tpng", "-Gdpi=150", dot_path, "-o", tmp_png], check=True)
             im = Image.open(tmp_png).convert("RGB")
 
-        # Quantize to 16-color indexed palette (no dithering so text edges stay razor sharp)
         pal_im = im.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
         pal_im.save(png_path, format="PNG", optimize=True)
         kb = os.path.getsize(png_path) / 1024.0
@@ -73,7 +66,7 @@ def svg_to_16color_png(svg_path, png_path, width_px=1800, colors=16):
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        raise SystemExit("Usage: python svg_to_16color_png.py <input.svg> [output.png] [width_px]")
+        raise SystemExit("Usage: py svg_to_16color_png.py <input.svg> [output.png] [width_px]")
     in_svg = sys.argv[1]
     out_png = sys.argv[2] if len(sys.argv) > 2 else os.path.splitext(in_svg)[0] + ".png"
     w = int(sys.argv[3]) if len(sys.argv) > 3 else 1800

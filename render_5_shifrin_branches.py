@@ -115,8 +115,8 @@ def main():
     ap = argparse.ArgumentParser(description="Render 5 distinct Shifrin connections into SVG and optional legend + 16-color PNG.")
     ap.add_argument("--legend", action="store_true", help="Also write david_to_shifrin_5_branches_legend.svg")
     ap.add_argument("--png", action="store_true", help="Also convert output SVG(s) to 3000px 16-color indexed PNG")
-    ap.add_argument("--width", type=int, default=3000, help="PNG width in pixels (default: 3000)")
-    ap.add_argument("--colors", type=int, default=16, help="Indexed PNG palette size (default: 16)")
+    ap.add_argument("--width", type=int, default=3600, help="PNG width in pixels (default: 3000)")
+    ap.add_argument("--colors", type=int, default=12, help="Indexed PNG palette size (default: 16)")
     args = ap.parse_args()
 
     records = parse_gedcom("merged_geni_master.ged")
@@ -203,8 +203,8 @@ def main():
     with open(dot_path, "w", encoding="utf-8") as out:
         out.write("digraph FiveShifrinConnections {\n")
         out.write('  graph [rankdir=TB, splines=line, nodesep=0.75, ranksep=1.25, fontname="Segoe UI", labelloc="t", label="Five Distinct Connections Between David Scott Chesler & the Shifrin / Schiff Family"];\n')
-        out.write('  node [shape=box, style="rounded,filled", fontname="Segoe UI", fontsize=10, margin="0.14,0.07"];\n')
-        out.write('  edge [fontname="Segoe UI", fontsize=8.5, penwidth=2.2, arrowsize=0.8];\n\n')
+        out.write('  node [shape=box, style="rounded,filled", fontname="Segoe UI Bold", fontsize=11, margin="0.14,0.07"];\n')
+        out.write('  edge [fontname="Segoe UI Bold", fontsize=9.5, penwidth=2.2, arrowsize=0.8];\n\n')
 
         for g in sorted(person_ranks.keys()):
             out.write(f"  // Generation {g:+d}\n")

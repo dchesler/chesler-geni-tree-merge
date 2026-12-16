@@ -5,7 +5,7 @@ import sys
 import tempfile
 from PIL import Image, ImageChops
 
-def svg_to_16color_png(svg_path, png_path, width_px=2400, colors=12):
+def svg_to_16color_png(svg_path, png_path, width_px=3600, colors=12):
     browser = next(
         (p for p in [
             r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
@@ -34,7 +34,7 @@ def svg_to_16color_png(svg_path, png_path, width_px=2400, colors=12):
                 svg_txt,
                 count=1,
             )
-            html_wrap = f'<!DOCTYPE html><html><body style="margin:0;padding:0;background:#fff;overflow:hidden;">{scaled_svg}</body></html>'
+            html_wrap = f'<!DOCTYPE html><html><body style="margin:0;padding:0;background:#fff;overflow:hidden;text-rendering:geometricPrecision;-webkit-font-smoothing:none;">{scaled_svg}</body></html>'
             with open(tmp_html, "w", encoding="utf-8") as fh:
                 fh.write(html_wrap)
 
@@ -69,7 +69,7 @@ def svg_to_16color_png(svg_path, png_path, width_px=2400, colors=12):
             subprocess.run(["dot", "-Tpng", "-Gdpi=150", dot_path, "-o", tmp_png], check=True)
             im = Image.open(tmp_png).convert("RGB")
 
-        pal_im = im.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+        pal_im = im.quantize(colors=colors, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
         pal_im.save(png_path, format="PNG", optimize=True)
         kb = os.path.getsize(png_path) / 1024.0
         print(f"[PNG] Wrote {png_path} ({pal_im.width}x{pal_im.height}px, {colors}-color indexed, {kb:.1f} KB)")

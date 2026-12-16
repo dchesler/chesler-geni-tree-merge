@@ -109,7 +109,7 @@ def append_legend_svg(src_svg, dst_svg):
             rows.append(f'  <text x="68" y="{ry}" font-family="Segoe UI, Arial" font-size="14" fill="#0f172a">{esc_txt}</text>')
         rows.append('</g>\n</svg>')
         svg = svg.replace('</svg>', '\n'.join(rows))
-    with open(dst_svg, "w", encoding="utf-8").write(svg)
+    open(dst_svg, "w", encoding="utf-8").write(svg)
 
 def main():
     ap = argparse.ArgumentParser(description="Render 5 distinct Shifrin connections into SVG and optional legend + 16-color PNG.")

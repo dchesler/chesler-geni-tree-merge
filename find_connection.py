@@ -354,6 +354,8 @@ def main():
     ap.add_argument("--person2", required=True, help="Second person (name or @I...@ XREF)")
     ap.add_argument("--main-person", default=DEFAULT_MAIN_PERSON, help="Optional focal person to show shortest connections to Person 1 and Person 2 (pass '' to skip)")
     ap.add_argument("--exclude-marriage", action="append", default=[], help="Exclude marriage between two spouses, formatted 'Spouse A, Spouse B' (repeatable)")
+    ap.add_argument("--exclude-person", action="append", default=[], help="Exclude any path passing through a specific person (name or @I...@ XREF, repeatable)")
+    ap.add_argument("--exclude-surname", action="append", default=[], help="Exclude any path passing through a surname substring (e.g., 'Chesler', repeatable)")
     ap.add_argument("--max-hops", type=int, default=16, help="Maximum person-to-person hops to search (default: 16)")
     ap.add_argument("--limit", type=int, default=15, help="Maximum number of distinct routes to print (default: 15)")
     ap.add_argument("--render-svg", default="", help="Output SVG file path (e.g., connection.svg)")
@@ -404,10 +406,26 @@ def main():
             else:
                 print(f"  To {label} ({get_disp(names, target, custom_nicks)}): No connection found.")
 
+    blocked_indis = set()
+    for ep in args.exclude_person:
+        for ix in resolve_person(ep, records, names):
+            if ix not in (p1, p2):
+                blocked_indis.add(ix)
+    for es in args.exclude_surname:
+        es_low = es.strip().lower()
+        if es_low:
+            for ix in names:
+                if ix.startswith("@I") and ix not in (p1, p2) and es_low in norm_name(get_disp(names, ix, custom_nicks)):
+                    blocked_indis.add(ix)
+
+    if blocked_indis:
+        print(f"Excluding {len(blocked_indis)} intermediate profile(s) matching --exclude-person / --exclude-surname.")
+
+    blocked_nodes = blocked_fams | blocked_indis
     filtered_adj = {
-        k: [e for e in edges if (e[0] if isinstance(e, tuple) else e) not in blocked_fams]
+        k: [e for e in edges if (e[0] if isinstance(e, tuple) else e) not in blocked_nodes]
         for k, edges in adj.items()
-        if k not in blocked_fams
+        if k not in blocked_nodes
     }
     raw_paths = find_simple_paths(filtered_adj, p1, p2, max_edges=args.max_hops * 2)
     pref, suff, unique_paths = deduplicate_and_factor(raw_paths)
@@ -426,7 +444,7 @@ def main():
         end_i = (len(xp) - len(suff) + 1) if len(suff) >= 3 else len(xp)
         mid = xp[start_i:end_i] if end_i > start_i else xp
         label = "Bridge Segment" if (len(pref) >= 3 or len(suff) >= 3) else "Full Path"
-        print(f"\nRoute #{idx} ({total_hops} total hop{'s' if total_hops != 1 else ''}) â€” {label}:")
+        print(f"\nRoute #{idx} ({total_hops} total hop{'s' if total_hops != 1 else ''}) Ã¢â‚¬â€ {label}:")
         print("  " + format_bipartite_path(mid, fams, names, custom_nicks))
 
     if len(unique_paths) > args.limit:

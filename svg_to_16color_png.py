@@ -5,24 +5,24 @@ import sys
 import tempfile
 from PIL import Image, ImageChops
 
-# Explicit 16-color palette: 5-step grayscale ramp for smooth anti-aliased text + 11 exact diagram colors
+# Explicit 16-color palette: 6-step grayscale ramp for smooth anti-aliased text + 10 exact diagram colors
 FIXED_16_HEX = [
     "#ffffff",  # 0: white background
     "#000000",  # 1: crisp black text
-    "#333333",  # 2: dark gray text anti-aliasing
-    "#666666",  # 3: mid gray text anti-aliasing & child lines
-    "#bbbbbb",  # 4: light gray text anti-aliasing & ovals
-    "#f8fafc",  # 5: box fill
-    "#fef08a",  # 6: focal highlight fill
-    "#eab308",  # 7: B1 Gold
-    "#7e22ce",  # 8: B2 Purple
-    "#16a34a",  # 9: B3 Green
-    "#ea580c",  # 10: B4 Orange
-    "#0891b2",  # 11: B5a Cyan
-    "#c026d3",  # 12: B5b Magenta
-    "#1d4ed8",  # 13: Husband blue
-    "#be185d",  # 14: Wife pink
-    "#854d0e",  # 15: Dark amber text
+    "#262626",  # 2: very dark gray text anti-aliasing
+    "#595959",  # 3: mid-dark gray text & child lines
+    "#999999",  # 4: mid-light gray text anti-aliasing
+    "#d4d4d4",  # 5: light gray anti-aliasing & ovals
+    "#f8fafc",  # 6: box fill
+    "#fef08a",  # 7: focal highlight fill
+    "#eab308",  # 8: B1 Gold
+    "#7e22ce",  # 9: B2 Purple
+    "#16a34a",  # 10: B3 Green
+    "#ea580c",  # 11: B4 Orange
+    "#0891b2",  # 12: B5a Cyan
+    "#c026d3",  # 13: B5b Magenta
+    "#1d4ed8",  # 14: Husband blue
+    "#be185d",  # 15: Wife pink
 ]
 
 def build_fixed_palette_image():
@@ -35,7 +35,7 @@ def build_fixed_palette_image():
     pal_img.putpalette(flat_rgb)
     return pal_img
 
-def svg_to_16color_png(svg_path, png_path, width_px=3400, colors=16):
+def svg_to_16color_png(svg_path, png_path, width_px=3200, colors=16):
     browser = next(
         (p for p in [
             r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
@@ -74,7 +74,7 @@ def svg_to_16color_png(svg_path, png_path, width_px=3400, colors=16):
                     "--headless=new",
                     "--disable-gpu",
                     "--hide-scrollbars",
-                    "--force-device-scale-factor=1",
+                    "--force-device-scale-factor=1.25",
                     f"--window-size={width_px},{height_px}",
                     f"--screenshot={tmp_png}",
                     abs_html,
@@ -84,6 +84,10 @@ def svg_to_16color_png(svg_path, png_path, width_px=3400, colors=16):
                 stderr=subprocess.DEVNULL,
             )
             im = Image.open(tmp_png).convert("RGB")
+            if im.width != width_px:
+                target_h = int(round(im.height * (width_px / float(im.width))))
+                im = im.resize((width_px, target_h), Image.Resampling.BILINEAR)
+
             bg = Image.new("RGB", im.size, (255, 255, 255))
             bbox = ImageChops.difference(im, bg).getbbox()
             if bbox:
@@ -98,7 +102,6 @@ def svg_to_16color_png(svg_path, png_path, width_px=3400, colors=16):
             subprocess.run(["dot", "-Tpng", "-Gdpi=150", dot_path, "-o", tmp_png], check=True)
             im = Image.open(tmp_png).convert("RGB")
 
-        # Neutralize ClearType sub-pixel RGB fringes on text so anti-aliased edges map cleanly to the grayscale ramp
         px = im.load()
         for y in range(im.height):
             for x in range(im.width):
@@ -122,6 +125,6 @@ if __name__ == "__main__":
         raise SystemExit("Usage: py svg_to_16color_png.py <input.svg> [output.png] [width_px] [colors]")
     in_svg = sys.argv[1]
     out_png = sys.argv[2] if len(sys.argv) > 2 else os.path.splitext(in_svg)[0] + ".png"
-    w = int(sys.argv[3]) if len(sys.argv) > 3 else 3400
+    w = int(sys.argv[3]) if len(sys.argv) > 3 else 3200
     c = int(sys.argv[4]) if len(sys.argv) > 4 else 16
     svg_to_16color_png(in_svg, out_png, width_px=w, colors=c)

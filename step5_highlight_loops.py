@@ -28,11 +28,15 @@ def norm_name(s):
     return " ".join(re.sub(r"[^a-z0-9]+", " ", s).split())
 
 def parse_steps(line):
-    # Parses: Name1 [@I1@] --[rel]--> Name2 [@I2@] ...
-    tokens = re.findall(r"([^-\[\]]+?)\s+\[(@I[^@]+@)\](?:\s+--\[([^\]]+)\]-->)?", line)
+    # Splits on --[rel]--> so names with hyphens or [nicknames] parse cleanly
+    chunks = re.split(r"\s+--\[([^\]]+)\]-->\s+", line.strip())
     steps = []
-    for idx, (nm, ix, rel) in enumerate(tokens):
-        steps.append((nm.strip(), ix.strip(), rel.strip() if rel else ""))
+    for i in range(0, len(chunks), 2):
+        m = re.search(r"^(.*?)\s+\[(@I[^@]+@)\]\s*$", chunks[i].strip())
+        if not m:
+            return []
+        rel = chunks[i + 1].strip() if (i + 1) < len(chunks) else ""
+        steps.append((m.group(1).strip(), m.group(2).strip(), rel))
     return steps
 
 def orient_cycle_consistently(steps, anchors=(), father_first=""):
@@ -85,11 +89,11 @@ def parse_report_loops(report_path, anchors=(), father_first=""):
     with open(report_path, encoding="utf-8", errors="replace") as fh:
         for raw in fh:
             line = raw.strip()
-            m = re.match(r"^Loop #(\d+)\s*\((\d+)\s*steps?", line)
+            m = re.match(r"^Loop #(\d+)\b(?:.*?\((\d+))?", line)
             if m:
                 if cur and cur.get("steps"):
                     loops.append(cur)
-                cur = {"id": int(m.group(1)), "len": int(m.group(2)), "summary": "", "steps": [], "stem": []}
+                cur = {"id": int(m.group(1)), "len": int(m.group(2)) if m.group(2) else 0, "summary": "", "steps": [], "stem": []}
             elif cur and line.startswith("Summary:"):
                 cur["summary"] = line[8:].strip()
             elif cur and line.startswith("Connection from "):

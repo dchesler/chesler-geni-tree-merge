@@ -334,7 +334,7 @@ def main():
             sp_p = sp_ports[idx_l % 3]
             p_bot, p_top = pc_ports[idx_l % 3]
             steps = lp["steps"]
-            summary_txt = lp["summary"][:115] + ("..." if len(lp["summary"]) > 115 else "")
+            summary_txt = lp["summary"]
             legend_entries.append((stroke, f"{code} ({cname}, Loop #{lp['id']}): {summary_txt}"))
 
             for i in range(len(steps) - 1):

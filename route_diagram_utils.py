@@ -11,7 +11,6 @@ ROUTE_PALETTE = [
 ]
 
 def group_routes_by_divergence(selected_routes, min_shared_nodes=4):
-    """Orders shortest-first and groups routes sharing >=4 INDI nodes along their trunk as R1a, R1b..."""
     ordered = sorted(selected_routes, key=lambda t: (len(t[1]), t[0]))
     groups = []
     for r_num, xrefs in ordered:
@@ -46,14 +45,19 @@ def append_legend_svg(src_svg, dst_svg, legend_entries, title="Legend: Highlight
     vb = re.search(r'viewBox="([0-9.\-]+)\s+([0-9.\-]+)\s+([0-9.\-]+)\s+([0-9.\-]+)"', svg)
     if vb:
         x0, y0, w, h = map(float, vb.groups())
+        max_chars = max([len(title)] + [len(txt) for _, txt in legend_entries])
+        needed_box_w = max(720.0, max_chars * 7.6 + 96.0)
+        new_w = max(w, needed_box_w + 48.0)
         pad_h = 56.0 + len(legend_entries) * 22.0
         new_h = h + pad_h
-        svg = svg.replace(vb.group(0), f'viewBox="{x0} {y0} {w} {new_h}"')
+
+        svg = svg.replace(vb.group(0), f'viewBox="{x0} {y0} {new_w} {new_h}"')
+        svg = re.sub(r'width="[0-9.]+pt"', f'width="{new_w}pt"', svg, count=1)
         svg = re.sub(r'height="[0-9.]+pt"', f'height="{new_h}pt"', svg, count=1)
 
         ly = y0 + h + 16
         lx = x0 + 24
-        box_w = min(w - 48, 1250)
+        box_w = min(new_w - 48.0, needed_box_w)
         box_h = 38 + len(legend_entries) * 22
         esc_title = html.escape(title)
         rows = [

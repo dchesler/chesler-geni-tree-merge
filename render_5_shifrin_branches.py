@@ -116,7 +116,8 @@ def main():
     ap.add_argument("--legend", action="store_true", help="Also write david_to_shifrin_5_branches_legend.svg")
     ap.add_argument("--png", action="store_true", help="Also convert output SVG(s) to 3000px 16-color indexed PNG")
     ap.add_argument("--width", type=int, default=3600, help="PNG width in pixels (default: 3000)")
-    ap.add_argument("--colors", type=int, default=12, help="Indexed PNG palette size (default: 16)")
+    ap.add_argument("--colors", type=int, default=16, help="Indexed PNG palette size (default: 16)")
+    ap.add_argument("--max-kb", type=float, default=100.0, help="Max PNG file size in KB before auto-scaling down (default: 100)")
     args = ap.parse_args()
 
     records = parse_gedcom("merged_geni_master.ged")

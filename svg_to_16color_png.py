@@ -35,7 +35,7 @@ def svg_to_16color_png(svg_path, png_path, width_px=1800, colors=16):
                 [
                     browser,
                     "--headless",
-                    "--disable-gpu",
+                    "--disable-gpu", "--hide-scrollbars",
                     f"--window-size={width_px},{height_px}",
                     f"--screenshot={tmp_png}",
                     abs_svg,
@@ -47,8 +47,7 @@ def svg_to_16color_png(svg_path, png_path, width_px=1800, colors=16):
             im = Image.open(tmp_png).convert("RGB")
             # Auto-crop excess white margin around the diagram
             bg = Image.new("RGB", im.size, (255, 255, 255))
-            diff = Image.eval(Image.blend(im, bg, 0.0), lambda x: x)
-            from PIL import ImageChops
+                        from PIL import ImageChops
             bbox = ImageChops.difference(im, bg).getbbox()
             if bbox:
                 pad = 16

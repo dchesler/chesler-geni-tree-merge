@@ -93,12 +93,12 @@ def parse_report_loops(report_path, anchors=(), father_first=""):
             if m:
                 if cur and cur.get("steps"):
                     loops.append(cur)
-                cur = {"id": int(m.group(1)), "len": int(m.group(2)) if m.group(2) else 0, "summary": "", "steps": [], "stem": []}
+                cur = {"id": int(m.group(1)), "len": int(m.group(2)) if m.group(2) else len(cur["steps"]), "summary": "", "steps": [], "stem": []}
             elif cur and line.startswith("Summary:"):
                 cur["summary"] = line[8:].strip()
             elif cur and line.startswith("Connection from "):
                 cur["stem"] = parse_steps(line.split(":", 1)[1].strip())
-            elif cur and "--[" in line and "[@I" in line and not cur["steps"]:
+            elif cur and "-[" in line and "[@I" in line and not cur["steps"]:
                 cur["steps"] = orient_cycle_consistently(parse_steps(line), anchors, father_first)
     if cur and cur.get("steps"):
         loops.append(cur)

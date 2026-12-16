@@ -98,6 +98,15 @@ def svg_to_16color_png(svg_path, png_path, width_px=3400, colors=16):
             subprocess.run(["dot", "-Tpng", "-Gdpi=150", dot_path, "-o", tmp_png], check=True)
             im = Image.open(tmp_png).convert("RGB")
 
+        # Neutralize ClearType sub-pixel RGB fringes on text so anti-aliased edges map cleanly to the grayscale ramp
+        px = im.load()
+        for y in range(im.height):
+            for x in range(im.width):
+                r, g, b = px[x, y]
+                if max(r, g, b) - min(r, g, b) < 38:
+                    lum = (77 * r + 150 * g + 29 * b) >> 8
+                    px[x, y] = (lum, lum, lum)
+
         pal_ref = build_fixed_palette_image()
         pal_im = im.quantize(palette=pal_ref, dither=Image.Dither.NONE)
         pal_im.save(png_path, format="PNG", optimize=True)

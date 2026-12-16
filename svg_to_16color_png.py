@@ -35,7 +35,7 @@ def svg_to_16color_png(svg_path, png_path, width_px=1800, colors=16):
                 [
                     browser,
                     "--headless",
-                    "--disable-gpu", "--hide-scrollbars",
+                    "--disable-gpu", "--hide-scrollbars", "--hide-scrollbars",
                     f"--window-size={width_px},{height_px}",
                     f"--screenshot={tmp_png}",
                     abs_svg,

@@ -5,7 +5,37 @@ import sys
 import tempfile
 from PIL import Image, ImageChops
 
-def svg_to_16color_png(svg_path, png_path, width_px=3600, colors=12):
+# Explicit 16-color palette: 5-step grayscale ramp for smooth anti-aliased text + 11 exact diagram colors
+FIXED_16_HEX = [
+    "#ffffff",  # 0: white background
+    "#000000",  # 1: crisp black text
+    "#333333",  # 2: dark gray text anti-aliasing
+    "#666666",  # 3: mid gray text anti-aliasing & child lines
+    "#bbbbbb",  # 4: light gray text anti-aliasing & ovals
+    "#f8fafc",  # 5: box fill
+    "#fef08a",  # 6: focal highlight fill
+    "#eab308",  # 7: B1 Gold
+    "#7e22ce",  # 8: B2 Purple
+    "#16a34a",  # 9: B3 Green
+    "#ea580c",  # 10: B4 Orange
+    "#0891b2",  # 11: B5a Cyan
+    "#c026d3",  # 12: B5b Magenta
+    "#1d4ed8",  # 13: Husband blue
+    "#be185d",  # 14: Wife pink
+    "#854d0e",  # 15: Dark amber text
+]
+
+def build_fixed_palette_image():
+    pal_img = Image.new("P", (1, 1))
+    flat_rgb = []
+    for hx in FIXED_16_HEX:
+        hx = hx.lstrip("#")
+        flat_rgb.extend([int(hx[0:2], 16), int(hx[2:4], 16), int(hx[4:6], 16)])
+    flat_rgb.extend([0, 0, 0] * (256 - len(FIXED_16_HEX)))
+    pal_img.putpalette(flat_rgb)
+    return pal_img
+
+def svg_to_16color_png(svg_path, png_path, width_px=3400, colors=16):
     browser = next(
         (p for p in [
             r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
@@ -27,14 +57,13 @@ def svg_to_16color_png(svg_path, png_path, width_px=3600, colors=12):
             else:
                 height_px = 1400
 
-            # Force explicit CSS width/height on the root <svg> so Edge scales the entire viewBox into width_px without cropping
             scaled_svg = re.sub(
                 r'<svg\b[^>]*>',
                 lambda m: re.sub(r'\s+(width|height)="[^"]*"', '', m.group(0))[:-1] + f' width="{width_px}px" height="{height_px - 24}px">',
                 svg_txt,
                 count=1,
             )
-            html_wrap = f'<!DOCTYPE html><html><body style="margin:0;padding:0;background:#fff;overflow:hidden;text-rendering:geometricPrecision;-webkit-font-smoothing:none;">{scaled_svg}</body></html>'
+            html_wrap = f'<!DOCTYPE html><html><body style="margin:0;padding:0;background:#fff;overflow:hidden;">{scaled_svg}</body></html>'
             with open(tmp_html, "w", encoding="utf-8") as fh:
                 fh.write(html_wrap)
 
@@ -69,10 +98,11 @@ def svg_to_16color_png(svg_path, png_path, width_px=3600, colors=12):
             subprocess.run(["dot", "-Tpng", "-Gdpi=150", dot_path, "-o", tmp_png], check=True)
             im = Image.open(tmp_png).convert("RGB")
 
-        pal_im = im.quantize(colors=colors, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+        pal_ref = build_fixed_palette_image()
+        pal_im = im.quantize(palette=pal_ref, dither=Image.Dither.NONE)
         pal_im.save(png_path, format="PNG", optimize=True)
         kb = os.path.getsize(png_path) / 1024.0
-        print(f"[PNG] Wrote {png_path} ({pal_im.width}x{pal_im.height}px, {colors}-color indexed, {kb:.1f} KB)")
+        print(f"[PNG] Wrote {png_path} ({pal_im.width}x{pal_im.height}px, 16-color fixed palette, {kb:.1f} KB)")
     finally:
         for p in (tmp_png, tmp_html):
             if os.path.exists(p):
@@ -83,6 +113,6 @@ if __name__ == "__main__":
         raise SystemExit("Usage: py svg_to_16color_png.py <input.svg> [output.png] [width_px] [colors]")
     in_svg = sys.argv[1]
     out_png = sys.argv[2] if len(sys.argv) > 2 else os.path.splitext(in_svg)[0] + ".png"
-    w = int(sys.argv[3]) if len(sys.argv) > 3 else 2400
-    c = int(sys.argv[4]) if len(sys.argv) > 4 else 12
+    w = int(sys.argv[3]) if len(sys.argv) > 3 else 3400
+    c = int(sys.argv[4]) if len(sys.argv) > 4 else 16
     svg_to_16color_png(in_svg, out_png, width_px=w, colors=c)

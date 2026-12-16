@@ -1,4 +1,4 @@
-﻿# ToMergeAI — Genealogy Merge, Loop Visualizer & Kinship Analyzer
+# ToMergeAI — Genealogy Merge, Loop Visualizer & Kinship Analyzer
 
 A zero-dependency Python + Graphviz + PowerShell pipeline that merges Geni GEDCOM exports, descendant PDFs, and curated bridge files (`inputs/ann_diamond_bridge.ged`) into `merged_geni_master.ged`, then generates generational trees, dual-relationship loop SVGs, 4-corner cousin diamond diagrams, first-cousin wedding dossiers, and degrees-of-separation statistics.
 

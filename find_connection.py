@@ -268,9 +268,22 @@ def render_connection_svg(svg_path, selected_routes, focal_paths, indis, fams, n
         for layer_idx, (code, cname, stroke, font_col, r_num, xrefs) in enumerate(labeled_routes):
             sp_p, sib_p = sp_ports[layer_idx % 3], sib_ports[layer_idx % 3]
             p_bot, p_top = pc_ports[layer_idx % 3]
-            indis_names = [get_disp(names, x, custom_nicks) for x in xrefs if x.startswith("@I")]
-            mid_preview = " -> ".join(indis_names[:4] + (["..."] if len(indis_names) > 5 else []) + indis_names[-1:])
-            legend_entries.append((stroke, f"{code} ({cname}, Route #{r_num}): {mid_preview}"))
+            indis_seq = [x for x in xrefs if x.startswith("@I")]
+            # Find where this route first diverges from any earlier route in labeled_routes
+            fork_idx = 0
+            for prev_idx in range(layer_idx):
+                prev_seq = [x for x in labeled_routes[prev_idx][5] if x.startswith("@I")]
+                k = 0
+                while k < len(prev_seq) and k < len(indis_seq) and prev_seq[k] == indis_seq[k]:
+                    k += 1
+                fork_idx = max(fork_idx, max(0, k - 1))
+            branch_names = [get_disp(names, x, custom_nicks) for x in indis_seq[fork_idx:]]
+            if len(branch_names) > 6:
+                branch_preview = " -> ".join(branch_names[:4] + ["..."] + branch_names[-2:])
+            else:
+                branch_preview = " -> ".join(branch_names)
+            prefix_tag = "Trunk: " if fork_idx == 0 else "Forks at "
+            legend_entries.append((stroke, f"{code} ({cname}, Route #{r_num}): {prefix_tag}{branch_preview}"))
             step_num = 0
             for step_i in range(0, len(xrefs) - 2, 2):
                 step_num += 1
@@ -393,7 +406,7 @@ def main():
         end_i = (len(xp) - len(suff) + 1) if len(suff) >= 3 else len(xp)
         mid = xp[start_i:end_i] if end_i > start_i else xp
         label = "Bridge Segment" if (len(pref) >= 3 or len(suff) >= 3) else "Full Path"
-        print(f"\nRoute #{idx} ({total_hops} total hop{'s' if total_hops != 1 else ''}) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â {label}:")
+        print(f"\nRoute #{idx} ({total_hops} total hop{'s' if total_hops != 1 else ''}) ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â {label}:")
         print("  " + format_bipartite_path(mid, fams, names, custom_nicks))
 
     if len(unique_paths) > args.limit:

@@ -1,4 +1,4 @@
-﻿# Algorithm & Data-Structure Reference (`ALGORITHMS.md`)
+# Algorithm & Data-Structure Reference (`ALGORITHMS.md`)
 
 This document explains **how** each script in the **ToMergeAI** pipeline works under the hood—including graph representations, traversal invariants, deduplication passes, coordinate-based PDF parsing, topological generation assignment, cycle decomposition, and SVG geometry.
 
@@ -106,3 +106,26 @@ This document explains **how** each script in the **ToMergeAI** pipeline works u
 
 ### `step5b_cousin_weddings.py` — First-Cousin Wedding Provenance Dossier
 * **Grandparent Intersection & Provenance Lookup:** Intersects `grandparents_of(husb)` and `grandparents_of(wife)` (excluding sibling pairs), then resolves `MARR`, `BIRT`, `DEAT`, `BURI`, `RESI`, `SUBM` submitter names, `CHAN` timestamps, `NOTE` records, and direct `https://geni.com<id>` URLs into a structured dossier.
+
+---
+
+## 6. Arbitrary Path Factoring, Trunk-and-Branch Grouping & 16-Color PNG Rasterization
+
+### `find_connection.py` — Constrained Bipartite Path Search & Pinch-Point Stem Factoring
+* **Node & Marriage Filtering:** Resolves `--exclude-marriage`, `--exclude-person`, and `--exclude-surname` arguments into a `blocked_nodes` set (`@F...@` and `@I...@` XREFs) and strips them from the bipartite adjacency map before invoking `find_simple_paths()`.
+* **Family-Signature Deduplication:** Collapses parallel paths caused by traversing a father vs. mother into the same sibling group by keying each path on its ordered tuple of `@F...@` family XREFs (`fam_sig`).
+* **Common Prefix & Suffix Stem Extraction (`deduplicate_and_factor`):** Computes the longest shared `@I...@`-bounded prefix and suffix across all unique routes so pinch-point trunks are printed once while only the distinct middle bridge segments are enumerated.
+
+### `route_diagram_utils.py` & `step5_highlight_loops.py` — Late-Divergence `a`/`b` Grouping & Trunk-and-Branch Arrow Deduplication
+* **Shortest-First Divergence Grouping (`group_routes_by_divergence`):** Sorts selected routes by ascending step length. Routes that diverge within the first 3 individuals receive distinct top-level numbers and colors (`1`, `2`, `3`, `4` — **Gold**, **Purple**, **Green**, **Orange**, **Cyan**, **Magenta**); routes sharing `>= 4` consecutive individuals along their trunk before branching further out are grouped under the same main number with sub-letters (`4a`, `4b`...).
+* **Zero-Overlap Edge Deduplication (`seen_edges`):** Tracks drawn `(u, v)` directed pairs across ordered routes so the shortest trunk route draws the shared stem once and each subsequent branch draws colored arrows strictly from its fork node onward, with legend entries anchored at each route's exact fork node.
+* **Dynamic Legend Sizing (`append_legend_svg`):** Measures the longest XML-escaped legend entry (`max_chars * 7.6 + 96.0`), expands the SVG `viewBox` width and height automatically so right-edge text never clips, and replaces any prior `<g id="route_legend">` block idempotently.
+
+### `svg_to_16color_png.py` — ClearType-Neutralized Supersampling & Square-Root Size Convergence
+* **Full-Viewport Headless Scaling:** Wraps the SVG in an HTML container with explicit CSS pixel dimensions matching the `viewBox` aspect ratio and invokes headless Edge/Chrome at `--force-device-scale-factor=1.25` followed by `BILINEAR` downsampling and `ImageChops` auto-cropping so wide diagrams never clip.
+* **ClearType Sub-Pixel Neutralization:** Converts near-neutral pixels (`max(R,G,B) - min(R,G,B) < 38`) to pure luminance grayscale (`(77*R + 150*G + 29*B) >> 8`) before quantization, preventing sub-pixel text anti-aliasing fringes from snapping to pink or blue palette entries.
+* **Locked 16-Color Fixed Palette:** Quantizes with `dither=Image.Dither.NONE` onto an explicit 16-entry palette (6-step grayscale ramp `#ffffff`..`#000000` for smooth text edges + 10 exact diagram colors), preserving 4-bit indexed PNG compression.
+* **Square-Root Width Convergence:** If the resulting PNG exceeds `--max-kb` (default `100 KB`), iteratively scales the target width by `sqrt(max_kb / actual_kb) * 0.97` (enforcing a minimum step of `80 px`), typically converging just under `100 KB` in 1–2 passes.
+
+### `report_missing_from_geni.py` — Unlinked-Profile Audit & Nearest-Anchor BFS
+* **Source Provenance Partitioning:** Classifies `INDI` records without a numeric Geni ID (`@I<digits>@` or `RFN geni:<digits>`) into manual bridge records (`@I_ANN_*`) versus unlinked PDF book extractions (`@I_PDF_*`), and runs an unweighted BFS (`nearest_geni_anchor`) to locate each person's closest Geni-linked relative and hyperlink URL.

@@ -282,7 +282,7 @@ def main():
 
     if args.png:
         out_png = os.path.splitext(target_svg)[0] + ".png"
-        svg_to_16color_png(target_svg, out_png, width_px=args.width, colors=args.colors)
+        svg_to_16color_png(target_svg, out_png, width_px=args.width, colors=args.colors, max_kb=args.max_kb)
 
 if __name__ == "__main__":
     main()

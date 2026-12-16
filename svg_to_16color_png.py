@@ -1,7 +1,8 @@
+import argparse
+import math
 import os
 import re
 import subprocess
-import sys
 import tempfile
 from PIL import Image, ImageChops
 
@@ -35,16 +36,7 @@ def build_fixed_palette_image():
     pal_img.putpalette(flat_rgb)
     return pal_img
 
-def svg_to_16color_png(svg_path, png_path, width_px=3200, colors=16):
-    browser = next(
-        (p for p in [
-            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-        ] if os.path.exists(p)),
-        None,
-    )
-
+def _render_once(svg_path, png_path, width_px, browser, pal_ref):
     tmp_png = tempfile.mktemp(suffix=".png")
     tmp_html = tempfile.mktemp(suffix=".html")
     try:
@@ -110,21 +102,46 @@ def svg_to_16color_png(svg_path, png_path, width_px=3200, colors=16):
                     lum = (77 * r + 150 * g + 29 * b) >> 8
                     px[x, y] = (lum, lum, lum)
 
-        pal_ref = build_fixed_palette_image()
         pal_im = im.quantize(palette=pal_ref, dither=Image.Dither.NONE)
         pal_im.save(png_path, format="PNG", optimize=True)
         kb = os.path.getsize(png_path) / 1024.0
-        print(f"[PNG] Wrote {png_path} ({pal_im.width}x{pal_im.height}px, 16-color fixed palette, {kb:.1f} KB)")
+        return pal_im.width, pal_im.height, kb
     finally:
         for p in (tmp_png, tmp_html):
             if os.path.exists(p):
                 os.remove(p)
 
+def svg_to_16color_png(svg_path, png_path, width_px=3400, colors=16, max_kb=100.0, min_width=1000):
+    browser = next(
+        (p for p in [
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        ] if os.path.exists(p)),
+        None,
+    )
+    pal_ref = build_fixed_palette_image()
+    cur_w = width_px
+    attempt = 0
+
+    while True:
+        attempt += 1
+        out_w, out_h, kb = _render_once(svg_path, png_path, cur_w, browser, pal_ref)
+        print(f"[PNG] Attempt {attempt}: {png_path} ({out_w}x{out_h}px, 16-color indexed, {kb:.1f} KB)")
+        if not max_kb or kb <= max_kb or cur_w <= min_width:
+            break
+        # Scale width by sqrt(target_kb / actual_kb) * 0.97 so area reduction converges in 1-2 passes
+        scaled_w = int(cur_w * math.sqrt(max_kb / kb) * 0.97)
+        cur_w = max(min_width, min(scaled_w, cur_w - 80))
+
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        raise SystemExit("Usage: py svg_to_16color_png.py <input.svg> [output.png] [width_px] [colors]")
-    in_svg = sys.argv[1]
-    out_png = sys.argv[2] if len(sys.argv) > 2 else os.path.splitext(in_svg)[0] + ".png"
-    w = int(sys.argv[3]) if len(sys.argv) > 3 else 3200
-    c = int(sys.argv[4]) if len(sys.argv) > 4 else 16
-    svg_to_16color_png(in_svg, out_png, width_px=w, colors=c)
+    ap = argparse.ArgumentParser(description="Convert an SVG into a crisp 16-color indexed PNG under a target KB size.")
+    ap.add_argument("input_svg", help="Input SVG file path")
+    ap.add_argument("output_png", nargs="?", default="", help="Output PNG file path")
+    ap.add_argument("width_px", nargs="?", type=int, default=3400, help="Starting width in pixels (default: 3400)")
+    ap.add_argument("colors", nargs="?", type=int, default=16, help="Palette size (default: 16)")
+    ap.add_argument("--max-kb", type=float, default=100.0, help="Maximum allowed PNG size in KB (default: 100.0; 0 to disable)")
+    args = ap.parse_args()
+
+    out_png = args.output_png or (os.path.splitext(args.input_svg)[0] + ".png")
+    svg_to_16color_png(args.input_svg, out_png, width_px=args.width_px, colors=args.colors, max_kb=args.max_kb)

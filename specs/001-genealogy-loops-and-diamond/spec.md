@@ -1,4 +1,4 @@
-﻿# Feature Specification: End-to-End Geni Export Merger, Tree Visualizer & Kinship Analyzer
+# Feature Specification: End-to-End Geni Export Merger, Tree Visualizer & Kinship Analyzer
 
 **Feature Branch**: `001-genealogy-loops-and-diamond`  
 **Created**: 2026-12-09  
@@ -40,3 +40,20 @@ As a researcher auditing cousin marriages and tree reachability, I want `cousin_
 - **FR-003**: Generate generational DOT/SVG (`step3_build_svg.py`) and loop-highlighted DOT/SVG (`step5_highlight_loops.py` + `curve_svg_arcs.py`).
 - **FR-004**: Detect canonical 8-spouse, 4-corner cousin diamonds (`find_diamonds.py`) and render 45° rotated SVGs (`draw_diamonds.py`).
 - **FR-005**: Generate `cousin_weddings_dossier.txt` and `degrees_of_separation.txt` automatically inside `run_all.ps1`.
+
+---
+
+## Addendum: Arbitrary Kinship Path Finder, Trunk-and-Branch Diagrams & Compact PNG Export
+
+### Functional Requirements
+1. **Arbitrary Two-Person Connection Search (`find_connection.py`):**
+   * Resolve `--person1` and `--person2` by normalized name or `@I...@` XREF, optionally display shortest focal paths from `--main-person`, and support repeatable `--exclude-marriage "Spouse A, Spouse B"`, `--exclude-person`, and `--exclude-surname` filters.
+   * Deduplicate multi-parent sibling paths by `@F...@` family-signature tuples (`fam_sig`) and factor out shared `@I...@`-bounded prefix and suffix stems.
+2. **Trunk-and-Branch Diagram Rendering (`route_diagram_utils.py`, `step5_highlight_loops.py`, `render_5_shifrin_branches.py`):**
+   * Order selected routes shortest-first; assign distinct primary numbers and high-contrast colors (**Gold**, **Purple**, **Green**, **Orange**, **Cyan**, **Magenta**) when routes diverge within the first 3 individuals (`1`, `2`, `3`...), and group late-diverging routes sharing `>= 4` trunk individuals under sub-letters (`4a`, `4b`...).
+   * Deduplicate drawn `(u, v)` directed edges (`seen_edges`) so shared trunk segments render once and colored arrows appear only from each route's fork point onward.
+   * Support `--legend` to append an XML-escaped, dynamically width-sized legend box (`append_legend_svg`) anchored at each route's exact fork point without right-edge clipping.
+3. **Messaging-Ready 16-Color Indexed PNG Export (`svg_to_16color_png.py`):**
+   * Convert any generated SVG via `--png` into a non-cropped, ClearType-neutralized 16-color fixed-palette PNG, iteratively scaling width by `sqrt(max_kb / actual_kb) * 0.97` until file size is `<= --max-kb` (default `100 KB`).
+4. **Missing-From-Geni Audit (`report_missing_from_geni.py`):**
+   * Identify all `INDI` records lacking a numeric Geni ID (`@I_PDF_*` unlinked book entries and manual bridge records) and output `missing_from_geni.html` and `missing_from_geni.txt` with BFS-resolved links to each person's nearest Geni-anchored relative.

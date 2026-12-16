@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$MainPerson = "David Scott Chesler",
     [string]$Loops = "",
     [switch]$Help
@@ -61,7 +61,7 @@ if (-not $Loops -and $p1 -and $p2) {
 if ($Loops) {
     Write-Host "=== [6a/6] Rendering $p1 & $p2 top 3 loops ($Loops) ===" -ForegroundColor Cyan
     python step5_highlight_loops.py --main-person "$MainPerson" --loops "$Loops" --out-dot "family_tree_highlighted.dot"
-    dot -Tsvg family_tree_highlighted.dot -o parents_top3_loops.svg
+    dot -Tsvg family_tree_highlighted.dot -o parents_top6_loops.svg
 }
 
 # Render any custom [named_loops] configured in errata.ini
@@ -79,7 +79,7 @@ foreach ($entry in ($namedPairs -split "`r?`n" | Where-Object { $_ -match "=" })
     if ($matchedBlock -match "^Loop #(\d+)") {
         $nid = "close:$($matches[1])"
         Write-Host "=== [6b/6] Rendering named loop '$stemName' ($nid) -> $stemName.dot / $stemName.svg ===" -ForegroundColor Cyan
-        python step5_highlight_loops.py --main-person "$MainPerson" --loops "$nid" --out-dot "$stemName.dot"
+        python step5_highlight_loops.py --main-person "$MainPerson" --loops "$nid" --out-dot "$stemName.dot" --legend --png
         dot -Tsvg "$stemName.dot" -o "$stemName.svg"
         python curve_svg_arcs.py "$stemName.svg"
     }
@@ -88,9 +88,9 @@ foreach ($entry in ($namedPairs -split "`r?`n" | Where-Object { $_ -match "=" })
 Write-Host "`nALL DONE! Generated:" -ForegroundColor Green
 Write-Host "  - dual_relationships_report.txt"
 Write-Host "  - family_tree_generational.svg"
-Write-Host "  - parents_top3_loops.svg (Loops: $Loops)"
+Write-Host "  - parents_top6_loops.svg (Loops: $Loops)"
 
-python curve_svg_arcs.py parents_top3_loops.svg
+python curve_svg_arcs.py parents_top6_loops.svg
 python find_diamonds.py --ged "merged_geni_master.ged"
 
 

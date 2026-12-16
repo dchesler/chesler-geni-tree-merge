@@ -1,3 +1,4 @@
+import html
 import re
 
 ROUTE_PALETTE = [
@@ -54,14 +55,15 @@ def append_legend_svg(src_svg, dst_svg, legend_entries, title="Legend: Highlight
         lx = x0 + 24
         box_w = min(w - 48, 1250)
         box_h = 38 + len(legend_entries) * 22
+        esc_title = html.escape(title)
         rows = [
             f'<g id="route_legend" transform="translate({lx}, {ly})">',
             f'  <rect x="0" y="0" width="{box_w}" height="{box_h}" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6"/>',
-            f'  <text x="18" y="26" font-family="Segoe UI, Arial" font-size="15" font-weight="bold" fill="#0f172a">{title}</text>'
+            f'  <text x="18" y="26" font-family="Segoe UI, Arial" font-size="15" font-weight="bold" fill="#0f172a">{esc_title}</text>'
         ]
         for idx, (col, txt) in enumerate(legend_entries):
             ry = 50 + idx * 22
-            esc_txt = txt.replace("&", "&amp;").replace("->", "&#8594;")
+            esc_txt = html.escape(txt).replace("-&gt;", "&#8594;")
             rows.append(f'  <line x1="18" y1="{ry - 5}" x2="54" y2="{ry - 5}" stroke="{col}" stroke-width="4.2"/>')
             rows.append(f'  <text x="66" y="{ry}" font-family="Segoe UI, Arial" font-size="13.5" fill="#0f172a">{esc_txt}</text>')
         rows.append('</g>\n</svg>')

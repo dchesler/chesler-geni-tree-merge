@@ -1,0 +1,16 @@
+Project Overview & Environment
+• Repo / Working Directory: D:\Program Files XP\Genealogy\GeniRobertDownloads.2026\ToMergeAI (GitHub: dchesler/chesler-geni-tree-merge)
+• Tech Stack: Python 3.15 (py launcher on Windows), PowerShell (run_all.ps1), Graphviz (dot), Microsoft Edge headless + Pillow (PIL) for 16-color indexed PNG rasterization.
+• Core Goal: A generic, config-driven genealogy pipeline that merges overlapping Geni.com GEDCOM exports and descendant PDF books (inputs/), deduplicates individuals and families, calculates multi-metric degrees of separation, detects pedigree loops and double/sesqui cousins, and renders color-coded generational SVG and compact (<= 100 KB) 16-color PNG diagrams.
+Current Codebase Architecture
+• Pipeline & Config: run_all.ps1 orchestrates step0_clean_geni.py -> step1_merge_geni.py -> step1b_import_pdfs.py -> step1c_link_bridges.py -> step2_audit_tree.py -> step2b_degree_counts.py -> step3_build_svg.py -> step4_dual_relations.py -> step5_highlight_loops.py -> step5b_cousin_weddings.py. All dataset-specific rules, bridges, verified age-gap pairs, nicknames, and [named_loops] are decoupled into errata.ini (loaded via errata_loader.py with utf-8-sig and strict=False).
+• Standalone Analysis & Diagram Tools:
+	• find_connection.py: Enumerates deduplicated simple paths between any two people (--person1, --person2), supports --exclude-marriage, --exclude-person, and --exclude-surname, factors out shared prefix/suffix stems, and renders left-to-right generational SVG/PNG excerpts (--routes, --branch-order, --include-focal, --legend, --png, --max-kb 100).
+	• render_5_shifrin_branches.py: Renders the 5 distinct connections from focal person David Scott Chesler into the Shifrin/Schiff line (B1, B2, B3, B4, B5a, B5b) with --legend and --png.
+	• route_diagram_utils.py: Shared helper implementing the 6-color high-contrast palette (Gold, Purple, Green, Orange, Cyan, Magenta), shortest-first late-divergence grouping (1, 2, 3, 4a, 4b when sharing >= 4 trunk individuals), trunk-and-branch edge deduplication (seen_edges), and dynamic width-sized XML-escaped legend rendering (append_legend_svg).
+	• svg_to_16color_png.py: Renders SVGs via headless Edge (--force-device-scale-factor=1.25 + BILINEAR downsampling + auto-crop), neutralizes ClearType RGB sub-pixel fringes on text into a 6-step grayscale ramp, quantizes without dithering onto a locked 16-color palette, and scales width by sqrt(max_kb / actual_kb) * 0.97 until file size is <= --max-kb (default 100 KB).
+	• report_missing_from_geni.py: Audits merged_geni_master.ged for profiles without Geni IDs (@I_PDF_* and manual bridge records) and outputs missing_from_geni.html / .txt with BFS links to each person's nearest Geni-anchored relative.
+• Documentation: README.md, ALGORITHMS.md, spec.md, plan.md, and tasks.md are all updated and synced on GitHub.
+Where We Left Off
+• All recent updates to step5_highlight_loops.py, find_connection.py, route_diagram_utils.py, svg_to_16color_png.py, and the documentation (README.md, ALGORITHMS.md, spec.md, plan.md, tasks.md) are complete and pushed to GitHub.
+• Ready to explore additional family connections, refine diagram layouts, or run new analyses on merged_geni_master.ged.

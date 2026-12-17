@@ -80,8 +80,6 @@ foreach ($entry in ($namedPairs -split "`r?`n" | Where-Object { $_ -match "=" })
         $nid = "close:$($matches[1])"
         Write-Host "=== [6b/6] Rendering named loop '$stemName' ($nid) -> $stemName.dot / $stemName.svg ===" -ForegroundColor Cyan
         python step5_highlight_loops.py --main-person "$MainPerson" --loops "$nid" --out-dot "$stemName.dot" --legend --png
-        dot -Tsvg "$stemName.dot" -o "$stemName.svg"
-        python curve_svg_arcs.py "$stemName.svg"
     }
 }
 
@@ -89,8 +87,6 @@ Write-Host "`nALL DONE! Generated:" -ForegroundColor Green
 Write-Host "  - dual_relationships_report.txt"
 Write-Host "  - family_tree_generational.svg"
 Write-Host "  - parents_top6_loops.svg (Loops: $Loops)"
-
-python curve_svg_arcs.py parents_top6_loops.svg
 python find_diamonds.py --ged "merged_geni_master.ged"
 
 
